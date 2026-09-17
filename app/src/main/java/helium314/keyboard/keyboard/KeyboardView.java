@@ -34,7 +34,6 @@ import helium314.keyboard.keyboard.emoji.EmojiPageKeyboardView;
 import helium314.keyboard.keyboard.internal.KeyDrawParams;
 import helium314.keyboard.keyboard.internal.KeyVisualAttributes;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
-import helium314.keyboard.latin.LiquidGlassHelper;
 import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.common.ColorType;
 import helium314.keyboard.latin.common.Colors;
@@ -437,39 +436,6 @@ public class KeyboardView extends View {
 
         if (shouldDrawSelectionOnlyPopupKey(key)) {
             drawPopupKeySelectionBackground(key, canvas);
-            return;
-        }
-
-        if (mColors.isLiquidGlass() && !key.isSpacer()) {
-            final boolean isSpaceBar = key.getCode() == Constants.CODE_SPACE;
-            final boolean isEnterKey = key.getCode() == Constants.CODE_ENTER || key.hasActionKeyBackground();
-            final boolean isCircleStyle = KeyboardTheme.STYLE_CIRCLE.equals(themeStyle);
-            final boolean isRoundedStyle = KeyboardTheme.STYLE_ROUNDED.equals(themeStyle);
-
-            final int baseColor = KeyBackgroundUtils.fillColorFor(mColors, frostedColorType, key.isPressed() || key.isLocked());
-            final float intensity = mColors.getLiquidGlassIntensity();
-
-            canvas.translate(bgX, bgY);
-            final RectF rect = new RectF(0f, 0f, bgWidth, bgHeight);
-            if (isCircleStyle && !isSpaceBar) {
-                final Keyboard keyboard = getKeyboard();
-                final int commonWidth = keyboard != null ? keyboard.mMostCommonKeyWidth : keyWidth;
-                final float commonBgWidth = commonWidth + padding.left + padding.right;
-                final float circleRadius = Math.min(commonBgWidth * 0.5f, bgHeight * 0.5f);
-                final float targetBgHeight = circleRadius * 2f;
-                final float yOffset = (bgHeight - targetBgHeight) * 0.5f;
-                final RectF circleRect = new RectF((bgWidth - targetBgHeight) * 0.5f, yOffset, (bgWidth + targetBgHeight) * 0.5f, yOffset + targetBgHeight);
-                LiquidGlassHelper.INSTANCE.drawLiquidGlassKey(canvas, circleRect, circleRadius, baseColor, key.isPressed() || key.isLocked(), intensity, true);
-            } else if (isRoundedStyle) {
-                final float density = getResources().getDisplayMetrics().density;
-                final float cornerRadius = isSpaceBar ? bgHeight * 0.5f : Math.min(bgHeight * 0.25f, 9.0f * density);
-                LiquidGlassHelper.INSTANCE.drawLiquidGlassKey(canvas, rect, cornerRadius, baseColor, key.isPressed() || key.isLocked(), intensity, false);
-            } else {
-                final float density = getResources().getDisplayMetrics().density;
-                final float cornerRadius = 6.5f * density;
-                LiquidGlassHelper.INSTANCE.drawLiquidGlassKey(canvas, rect, cornerRadius, baseColor, key.isPressed() || key.isLocked(), intensity, false);
-            }
-            canvas.translate(-bgX, -bgY);
             return;
         }
 
@@ -1084,7 +1050,7 @@ public class KeyboardView extends View {
             mColors.setColor(icon, isPopupKeySelected(key)
                     ? ColorType.ACTION_KEY_ICON
                     : ColorType.KEY_PREVIEW_TEXT);
-        } else if (key.hasActionKeyBackground() || (key.getCode() == Constants.CODE_ENTER && mColors.isLiquidGlass())) {
+        } else if (key.hasActionKeyBackground()) {
             mColors.setColor(icon, ColorType.ACTION_KEY_ICON);
         } else if (key.isShift() && keyboard != null) {
             if (isShifted(keyboard))

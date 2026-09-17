@@ -633,7 +633,7 @@ public class LatinIME extends InputMethodService implements
                 if (helium314.keyboard.latin.settings.Settings.PREF_FROSTED_GLASS_TRIGGER.equals(key)) {
                     Log.d(TAG, "Hard Reset trigger queued.");
                     requestFrostedHardThemeReset();
-                } else if (key.startsWith("pref_frosted_") || key.startsWith("pref_liquid_")) {
+                } else if (key.startsWith("pref_frosted_")) {
                     Log.d(TAG, "Live Redraw trigger queued for: " + key);
                     requestFrostedLivePreviewRefresh();
                 }

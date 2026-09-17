@@ -63,8 +63,7 @@ private data class FrostedProfileSnapshot(
     val saturation: Int,
     val specialVibrancy: Int,
     val alphabetVibrancy: Int,
-    val dustAlpha: Float,
-    val liquidGlassIntensity: Int = 75
+    val dustAlpha: Float
 )
 
 private data class FrostedSettingsSnapshot(
@@ -97,8 +96,7 @@ fun FrostedGlassAdjustDialog(
                 saturation = prefs.getIntSafe(Settings.PREF_FROSTED_SATURATION, Defaults.PREF_FROSTED_SATURATION),
                 specialVibrancy = prefs.getIntSafe(Settings.PREF_FROSTED_SPECIAL_VIBRANCY, Defaults.PREF_FROSTED_SPECIAL_VIBRANCY),
                 alphabetVibrancy = prefs.getIntSafe(Settings.PREF_FROSTED_ALPHABET_VIBRANCY, Defaults.PREF_FROSTED_ALPHABET_VIBRANCY),
-                dustAlpha = legacyDustAlpha.coerceIn(1f, 10f),
-                liquidGlassIntensity = prefs.getIntSafe(Settings.PREF_LIQUID_GLASS_INTENSITY, Defaults.PREF_LIQUID_GLASS_INTENSITY)
+                dustAlpha = legacyDustAlpha.coerceIn(1f, 10f)
             ),
             dark = FrostedProfileSnapshot(
                 blurRadius = prefs.getIntSafe(Settings.PREF_FROSTED_BLUR_RADIUS_NIGHT, Defaults.PREF_FROSTED_BLUR_RADIUS_NIGHT),
@@ -111,8 +109,7 @@ fun FrostedGlassAdjustDialog(
                 dustAlpha = prefs.getFloatSafe(
                     Settings.PREF_FROSTED_DUST_ALPHA_NIGHT,
                     legacyDustAlpha
-                ).coerceIn(1f, 10f),
-                liquidGlassIntensity = prefs.getIntSafe(Settings.PREF_LIQUID_GLASS_INTENSITY_NIGHT, Defaults.PREF_LIQUID_GLASS_INTENSITY_NIGHT)
+                ).coerceIn(1f, 10f)
             ),
             dustEnabled = prefs.getBooleanSafe(Settings.PREF_FROSTED_DUST_ENABLED, Defaults.PREF_FROSTED_DUST_ENABLED)
         )
@@ -135,8 +132,7 @@ fun FrostedGlassAdjustDialog(
             specialVibrancy = profile.specialVibrancy,
             alphabetVibrancy = profile.alphabetVibrancy,
             dustEnabled = dustEnabled,
-            dustAlpha = profile.dustAlpha.coerceIn(1f, 10f),
-            liquidGlassIntensity = profile.liquidGlassIntensity
+            dustAlpha = profile.dustAlpha.coerceIn(1f, 10f)
         )
         LatinIME.getInstance()?.requestFrostedLivePreviewRefresh()
     }
@@ -151,7 +147,6 @@ fun FrostedGlassAdjustDialog(
             .putInt(Settings.PREF_FROSTED_SPECIAL_VIBRANCY, values.light.specialVibrancy)
             .putInt(Settings.PREF_FROSTED_ALPHABET_VIBRANCY, values.light.alphabetVibrancy)
             .putFloat(Settings.PREF_FROSTED_DUST_ALPHA, values.light.dustAlpha.coerceIn(1f, 10f))
-            .putInt(Settings.PREF_LIQUID_GLASS_INTENSITY, values.light.liquidGlassIntensity)
             .putInt(Settings.PREF_FROSTED_BLUR_RADIUS_NIGHT, values.dark.blurRadius)
             .putInt(Settings.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT, values.dark.keyTransparency)
             .putInt(Settings.PREF_FROSTED_BG_TRANSPARENCY_NIGHT, values.dark.bgTransparency)
@@ -160,7 +155,6 @@ fun FrostedGlassAdjustDialog(
             .putInt(Settings.PREF_FROSTED_SPECIAL_VIBRANCY_NIGHT, values.dark.specialVibrancy)
             .putInt(Settings.PREF_FROSTED_ALPHABET_VIBRANCY_NIGHT, values.dark.alphabetVibrancy)
             .putFloat(Settings.PREF_FROSTED_DUST_ALPHA_NIGHT, values.dark.dustAlpha.coerceIn(1f, 10f))
-            .putInt(Settings.PREF_LIQUID_GLASS_INTENSITY_NIGHT, values.dark.liquidGlassIntensity)
             .putBoolean(Settings.PREF_FROSTED_DUST_ENABLED, values.dustEnabled)
             .apply()
     }
@@ -568,21 +562,6 @@ fun FrostedGlassAdjustDialog(
                                     updateCurrentProfile { it.copy(alphabetVibrancy = newValue.toInt()) }
                                 },
                                 valueRange = 0f..500f
-                            )
-                        }
-
-                        // Slider 8: Liquid Glass Intensity (Keys & Buttons)
-                        Column(modifier = Modifier.padding(vertical = 8.dp)) {
-                            Text(
-                                text = "${stringResource(R.string.pref_liquid_glass_intensity_title)}: ${currentValues.liquidGlassIntensity}%",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Slider(
-                                value = currentValues.liquidGlassIntensity.toFloat(),
-                                onValueChange = { newValue ->
-                                    updateCurrentProfile { it.copy(liquidGlassIntensity = newValue.toInt()) }
-                                },
-                                valueRange = 10f..100f
                             )
                         }
 

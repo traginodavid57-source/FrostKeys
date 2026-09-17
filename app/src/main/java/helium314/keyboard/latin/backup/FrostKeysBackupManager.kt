@@ -113,8 +113,6 @@ object FrostKeysBackupManager {
         Settings.PREF_FROSTED_DUST_ENABLED,
         Settings.PREF_FROSTED_DUST_ALPHA,
         Settings.PREF_FROSTED_DUST_ALPHA_NIGHT,
-        Settings.PREF_LIQUID_GLASS_INTENSITY,
-        Settings.PREF_LIQUID_GLASS_INTENSITY_NIGHT,
         Settings.PREF_CUSTOM_ICON_NAMES,
         Settings.PREF_ICON_STYLE,
         Settings.PREF_SPACE_BAR_TEXT,
@@ -158,7 +156,6 @@ object FrostKeysBackupManager {
         return when (category) {
             BackupCategory.THEME_APPEARANCE -> themePrefKeys.contains(key) ||
                 key.startsWith("pref_frosted_") ||
-                key.startsWith("pref_liquid_") ||
                 key.startsWith(Settings.PREF_USER_COLORS_PREFIX) ||
                 key.startsWith(Settings.PREF_USER_ALL_COLORS_PREFIX) ||
                 key.startsWith(Settings.PREF_USER_MORE_COLORS_PREFIX)

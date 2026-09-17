@@ -45,8 +45,7 @@ data class FrostedLiveValues(
     val specialVibrancy: Int,
     val alphabetVibrancy: Int,
     val dustEnabled: Boolean,
-    val dustAlpha: Float,
-    val liquidGlassIntensity: Int = 75
+    val dustAlpha: Float
 )
 
 @Serializable
@@ -104,12 +103,10 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
         const val THEME_SAND = "sand"
         const val THEME_VIOLETTE = "violette"
         const val THEME_FROSTED_GLASS = "frosted_glass"
-        const val THEME_LIQUID_GLASS = "liquid_glass"
         fun getAvailableDefaultColors(prefs: SharedPreferences, isNight: Boolean) = listOfNotNull(
             if (!isNight) THEME_LIGHT else null, THEME_DARK,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) THEME_DYNAMIC else null,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !helium314.keyboard.latin.FrostedGlassHelper.isKnownFrostedGlassBlurUnsupportedDevice()) THEME_FROSTED_GLASS else null,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !helium314.keyboard.latin.FrostedGlassHelper.isKnownFrostedGlassBlurUnsupportedDevice()) THEME_LIQUID_GLASS else null,
             if (prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE) == STYLE_HOLO) THEME_HOLO_WHITE else null,
             THEME_DARKER,
             THEME_BLACK,
@@ -202,14 +199,8 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) DynamicColors(context, themeStyle, hasBorders, backgroundImage)
                     else getThemeColors(THEME_LIGHT, themeStyle, context, prefs, isNight)
                 }
-                THEME_FROSTED_GLASS, THEME_LIQUID_GLASS -> {
+                THEME_FROSTED_GLASS, "liquid_glass" -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        val isLiquidGlassTheme = themeName == THEME_LIQUID_GLASS
-                        val liquidIntensityPref = livePreviewValues?.liquidGlassIntensity
-                            ?: (if (isNight) prefs.getIntSafe(Settings.PREF_LIQUID_GLASS_INTENSITY_NIGHT, Defaults.PREF_LIQUID_GLASS_INTENSITY_NIGHT)
-                                else prefs.getIntSafe(Settings.PREF_LIQUID_GLASS_INTENSITY, Defaults.PREF_LIQUID_GLASS_INTENSITY))
-                        val liquidIntensityVal = (liquidIntensityPref / 100f).coerceIn(0f, 1f)
-
                         val keyTransparency = livePreviewValues?.keyTransparency
                             ?: (if (isNight) prefs.getIntSafe(Settings.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT, Defaults.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT)
                                 else prefs.getIntSafe(Settings.PREF_FROSTED_KEY_TRANSPARENCY, Defaults.PREF_FROSTED_KEY_TRANSPARENCY))
@@ -256,28 +247,14 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                         }
                         val actionAlpha = (15 + (keyTransparency / 255f * 240)).toInt().coerceIn(0, 255)
 
-                        val liquidAccentPref = prefs.getString(Settings.PREF_LIQUID_GLASS_ACCENT, Defaults.PREF_LIQUID_GLASS_ACCENT)
-                        val liquidAccentColor = when (liquidAccentPref) {
-                            "mint_green" -> if (isNight) Color.rgb(48, 209, 88) else Color.rgb(52, 199, 89)
-                            "liquid_amber", "liquid_gold" -> if (isNight) Color.rgb(255, 214, 10) else Color.rgb(255, 159, 10)
-                            else -> if (isNight) Color.rgb(10, 132, 255) else Color.rgb(0, 122, 255)
-                        }
-                        val systemAccentColor = if (isLiquidGlassTheme) liquidAccentColor
-                            else if (isNight) ContextCompat.getColor(context, android.R.color.system_accent1_100)
+                        val systemAccentColor = if (isNight) ContextCompat.getColor(context, android.R.color.system_accent1_100)
                             else ContextCompat.getColor(context, android.R.color.system_accent1_200)
-                        val systemNeutralColor = if (isLiquidGlassTheme) {
-                            if (isNight) Color.rgb(22, 24, 29) else Color.rgb(232, 238, 245)
-                        } else {
-                            if (isNight) ContextCompat.getColor(context, android.R.color.system_neutral1_900)
+                        val systemNeutralColor = if (isNight) ContextCompat.getColor(context, android.R.color.system_neutral1_900)
                             else ContextCompat.getColor(context, android.R.color.system_neutral1_50)
-                        }
 
-                        val accentBase = if (isLiquidGlassTheme) liquidAccentColor else boostSaturation(systemAccentColor)
-                        val accent = if (isLiquidGlassTheme) ColorUtils.setAlphaComponent(accentBase, 240)
-                            else ColorUtils.setAlphaComponent(accentBase, actionAlpha)
-                        val baseBg = if (isLiquidGlassTheme) {
-                            if (isNight) Color.rgb(18, 20, 25) else Color.rgb(235, 238, 245)
-                        } else if (isNight) {
+                        val accentBase = boostSaturation(systemAccentColor)
+                        val accent = ColorUtils.setAlphaComponent(accentBase, actionAlpha)
+                        val baseBg = if (isNight) {
                             val neutral1 = systemNeutralColor
                             val accent1 = ContextCompat.getColor(context, android.R.color.system_accent1_700)
                             val blendRatio = (colorBlendVal - 0.1f).coerceIn(0f, 1f)
@@ -288,15 +265,10 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                             val blendRatio = (colorBlendVal + 0.1f).coerceIn(0f, 1f)
                             ColorUtils.blendARGB(neutral1, accent1, blendRatio)
                         }
-                        val bgAlpha = if (isLiquidGlassTheme) {
-                            if (isNight) (125 + (bgTransparency / 255f * 65)).toInt().coerceIn(0, 255)
-                            else (175 + (bgTransparency / 255f * 55)).toInt().coerceIn(0, 255)
-                        } else if (isNight) bgTransparency else (bgTransparency * 0.85f).toInt().coerceAtMost(255)
-                        val background = if (isLiquidGlassTheme) ColorUtils.setAlphaComponent(baseBg, bgAlpha)
-                            else boostSaturation(ColorUtils.setAlphaComponent(baseBg, bgAlpha))
-                        val keyBgBase = if (isLiquidGlassTheme) {
-                            Color.rgb(255, 255, 255)
-                        } else if (isNight) {
+                        val bgAlpha = if (isNight) bgTransparency else (bgTransparency * 0.85f).toInt().coerceAtMost(255)
+                        val background = boostSaturation(ColorUtils.setAlphaComponent(baseBg, bgAlpha))
+
+                        val keyBgBase = if (isNight) {
                             val baseColor = ContextCompat.getColor(context, android.R.color.system_neutral1_800)
                             val accentColor = ContextCompat.getColor(context, android.R.color.system_accent1_200)
                             val finalBlendRatio = (colorBlendVal * 0.7f * alphabetVibrancyVal).coerceIn(0f, 1f)
@@ -308,27 +280,14 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                             ColorUtils.blendARGB(baseColor, accentColor, finalBlendRatio)
                         }
 
-                        val keyAlpha = if (isLiquidGlassTheme) {
-                            if (isNight) (38 + (keyTransparency / 255f * 35)).toInt().coerceIn(0, 255)
-                            else (160 + (keyTransparency / 255f * 60)).toInt().coerceIn(0, 255)
-                        } else {
-                            (10 + (keyTransparency / 255f * 245)).toInt().coerceIn(0, 255)
-                        }
-                        val keyBackground = if (isLiquidGlassTheme) ColorUtils.setAlphaComponent(keyBgBase, keyAlpha)
-                            else boostAlphabetSaturation(ColorUtils.setAlphaComponent(keyBgBase, keyAlpha))
+                        val keyAlpha = (10 + (keyTransparency / 255f * 245)).toInt().coerceIn(0, 255)
+                        val keyBackground = boostAlphabetSaturation(ColorUtils.setAlphaComponent(keyBgBase, keyAlpha))
 
-                        val functionalBase = if (isLiquidGlassTheme) {
-                            if (isNight) Color.rgb(255, 255, 255) else Color.rgb(215, 222, 232)
-                        } else boostSaturation(if (isNight) ContextCompat.getColor(context, android.R.color.system_accent2_300)
+                        val functionalBase = boostSaturation(if (isNight) ContextCompat.getColor(context, android.R.color.system_accent2_300)
                             else ContextCompat.getColor(context, android.R.color.system_accent2_100))
-                        val functionalKey = if (isLiquidGlassTheme) {
-                            if (isNight) ColorUtils.setAlphaComponent(functionalBase, (22 + (keyTransparency / 255f * 25)).toInt().coerceIn(0, 255))
-                            else ColorUtils.setAlphaComponent(functionalBase, (130 + (keyTransparency / 255f * 45)).toInt().coerceIn(0, 255))
-                        } else ColorUtils.setAlphaComponent(functionalBase, actionAlpha)
+                        val functionalKey = ColorUtils.setAlphaComponent(functionalBase, actionAlpha)
 
-                        val specialBgBase = if (isLiquidGlassTheme) {
-                            if (isNight) Color.rgb(255, 255, 255) else Color.rgb(215, 222, 232)
-                        } else if (isNight) {
+                        val specialBgBase = if (isNight) {
                             val baseColor = ContextCompat.getColor(context, android.R.color.system_neutral1_800)
                             val accentColor = ContextCompat.getColor(context, android.R.color.system_accent1_200)
                             val finalBlendRatio = (colorBlendVal * 0.7f * specialVibrancyVal).coerceIn(0f, 1f)
@@ -339,24 +298,16 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                             val finalBlendRatio = (colorBlendVal * 0.6f * specialVibrancyVal).coerceIn(0f, 1f)
                             ColorUtils.blendARGB(baseColor, accentColor, finalBlendRatio)
                         }
-                        val specialKeyAlpha = if (isLiquidGlassTheme) {
-                            if (isNight) (22 + (keyTransparency / 255f * 25)).toInt().coerceIn(0, 255)
-                            else (130 + (keyTransparency / 255f * 45)).toInt().coerceIn(0, 255)
-                        } else keyAlpha
-                        val specialKeyBackground = if (isLiquidGlassTheme) ColorUtils.setAlphaComponent(specialBgBase, specialKeyAlpha)
-                            else boostSpecialSaturation(ColorUtils.setAlphaComponent(specialBgBase, keyAlpha))
-                        val enterKeyBackground = if (isLiquidGlassTheme) accent else specialKeyBackground
+                        val specialKeyAlpha = keyAlpha
+                        val specialKeyBackground = boostSpecialSaturation(ColorUtils.setAlphaComponent(specialBgBase, keyAlpha))
+                        val enterKeyBackground = specialKeyBackground
 
-                        val keyText = if (isLiquidGlassTheme) {
-                            if (isNight) Color.rgb(255, 255, 255) else Color.rgb(28, 30, 33)
-                        } else if (isNight) ContextCompat.getColor(context, android.R.color.system_neutral1_50)
-                        else ContextCompat.getColor(context, android.R.color.system_accent3_900)
+                        val keyText = if (isNight) ContextCompat.getColor(context, android.R.color.system_neutral1_50)
+                            else ContextCompat.getColor(context, android.R.color.system_accent3_900)
 
-                        val keyHintText = if (isLiquidGlassTheme) {
-                            if (isNight) Color.argb(175, 255, 255, 255) else Color.argb(160, 44, 46, 51)
-                        } else if (isNight) keyText
-                        else ContextCompat.getColor(context, android.R.color.system_accent3_700)
-                        
+                        val keyHintText = if (isNight) keyText
+                            else ContextCompat.getColor(context, android.R.color.system_accent3_700)
+
                         DefaultColors(
                             themeStyle,
                             hasBorders,
@@ -369,8 +320,6 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                             keyHintText,
                             keyboardBackground = backgroundImage,
                             isFrosted = true,
-                            isLiquidGlass = isLiquidGlassTheme,
-                            liquidGlassIntensity = liquidIntensityVal,
                             keyBorderColor = null,
                             specialKeyBackground = specialKeyBackground,
                             enterKeyBackground = enterKeyBackground,

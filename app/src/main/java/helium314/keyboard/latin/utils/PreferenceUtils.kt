@@ -51,8 +51,6 @@ object PreferenceUtils {
             key == Settings.PREF_FROSTED_BG_TRANSPARENCY_NIGHT ||
             key == Settings.PREF_FROSTED_SPECIAL_VIBRANCY_NIGHT ||
             key == Settings.PREF_FROSTED_ALPHABET_VIBRANCY_NIGHT ||
-            key == Settings.PREF_LIQUID_GLASS_INTENSITY ||
-            key == Settings.PREF_LIQUID_GLASS_INTENSITY_NIGHT ||
             key == Settings.PREF_VIBRATION_DURATION_SETTINGS ||
             key == Settings.PREF_KEY_LONGPRESS_TIMEOUT ||
             key == Settings.PREF_GESTURE_FAST_TYPING_COOLDOWN ||

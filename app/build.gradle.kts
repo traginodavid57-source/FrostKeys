@@ -44,7 +44,7 @@ android {
         manifestPlaceholders["stickerProviderAuthority"] = "${applicationId}.stickercontentprovider"
         ndk {
             abiFilters.clear()
-            abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
+            abiFilters.addAll(listOf("armeabi-v7a"))
         }
         externalNativeBuild {
             ndkBuild {
@@ -111,12 +111,8 @@ android {
         compose = true
     }
 
-    externalNativeBuild {
-        ndkBuild {
-            path = File("src/main/jni/Android.mk")
-        }
-    }
-    ndkVersion = "28.0.13004108"
+    // externalNativeBuild disabled (no native code needed)
+    // ndkVersion = "28.0.13004108"
 
     packaging {
         jniLibs {

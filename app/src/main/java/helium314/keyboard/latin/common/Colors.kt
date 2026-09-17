@@ -46,8 +46,6 @@ interface Colors {
     /** used in parser to decide background of ZWNJ key */
     val hasKeyBorders: Boolean
     val isFrosted: Boolean get() = false
-    val isLiquidGlass: Boolean get() = false
-    val liquidGlassIntensity: Float get() = 0.75f
 
     /** use to check whether colors have changed, for colors (in)directly derived from context,
      *  e.g. night mode or potentially changing system colors */
@@ -416,8 +414,6 @@ class DefaultColors (
     private val gesture: Int = accent,
     private var keyboardBackground: Drawable? = null,
     override val isFrosted: Boolean = false,
-    override val isLiquidGlass: Boolean = false,
-    override val liquidGlassIntensity: Float = 0.75f,
     private val keyBorderColor: Int? = null,
     private val specialKeyBackground: Int = functionalKey,
     private val enterKeyBackground: Int = functionalKey,
@@ -543,8 +539,7 @@ class DefaultColors (
 
     override fun get(color: ColorType): Int = when (color) {
         TOOL_BAR_KEY_ENABLED_BACKGROUND, EMOJI_CATEGORY_SELECTED, ACTION_KEY_BACKGROUND,
-            CLIPBOARD_PIN -> accent
-        SHIFT_KEY_ICON -> if (isLiquidGlass) Color.WHITE else accent
+            CLIPBOARD_PIN, SHIFT_KEY_ICON -> accent
         SPECIAL_KEY_BACKGROUND -> specialKeyBackground
         ENTER_KEY_BACKGROUND -> enterKeyBackground
         AUTOFILL_BACKGROUND_CHIP -> if (isColorDark(background)) adjustLuminosityAndKeepAlpha(background, 0.15f) else (if (themeStyle == STYLE_MATERIAL && !hasKeyBorders) background else adjustedBackground)
@@ -764,7 +759,7 @@ object KeyBackgroundUtils {
     @ColorInt
     fun fillColorFor(colors: Colors, color: ColorType, pressed: Boolean = false): Int {
         if (pressed) return colors.getPressed(color)
-        if (colors.isFrosted || colors.isLiquidGlass || colors.hasKeyBorders) return colors.get(color)
+        if (colors.isFrosted || colors.hasKeyBorders) return colors.get(color)
         return when (color) {
             KEY_BACKGROUND, FUNCTIONAL_KEY_BACKGROUND -> Color.TRANSPARENT
             else -> colors.get(color)

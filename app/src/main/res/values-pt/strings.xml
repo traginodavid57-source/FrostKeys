@@ -445,7 +445,6 @@
     <string name="custom_emoji_font">Definir fonte de emojis personalizada de ficheiro</string>
     <string name="layout_functional_keys_khipro" tools:keep="@string/layout_functional_keys">Teclas funcionais (Khipro)</string>
     <string name="theme_name_frosted_glass">Vidro Fosco (Frosted Glass)</string>
-    <string name="theme_name_liquid_glass">Vidro Líquido (Liquid Glass)</string>
     <string name="theme_frosted_glass_settings_header">Definições de Efeito Vidro</string>
     <string name="pref_frosted_blur_radius_title">Raio de Desfoque do Fundo</string>
     <string name="pref_frosted_key_transparency_title">Transparência das Teclas</string>
@@ -456,13 +455,12 @@
     <string name="pref_frosted_alphabet_vibrancy_title">Vibrância das Teclas de Letras</string>
     <string name="pref_frosted_dust_enabled_title">Partículas de Brilho</string>
     <string name="pref_frosted_dust_alpha_title">Intensidade do Brilho</string>
-    <string name="pref_liquid_glass_intensity_title">Intensidade do Vidro Líquido (Teclas)</string>
     <string name="button_adjust_frosted_glass">Ajustar Efeitos de Vidro</string>
 
     <string name="backup_restored">Backup e personalização restaurados com sucesso!</string>
     <string name="backup_created_success">Personalização do FrostKeys (.fsk) salva com sucesso!</string>
-    <string name="backup_cat_theme_title">Tema, Vidro Líquido e Visual</string>
-    <string name="backup_cat_theme_desc">Cores, efeitos Liquid/Frosted Glass, cantos arredondados, estilos e cores personalizadas</string>
+    <string name="backup_cat_theme_title">Tema, Vidro Fosco e Visual</string>
+    <string name="backup_cat_theme_desc">Cores, efeitos Frosted Glass, cantos arredondados, estilos e cores personalizadas</string>
     <string name="backup_cat_toolbar_title">Barra de Ferramentas e Atalhos</string>
     <string name="backup_cat_toolbar_desc">Ordem das teclas da barra, teclas personalizadas, menus de acesso e pop-ups</string>
     <string name="backup_cat_layout_title">Layout e Teclado Flutuante</string>

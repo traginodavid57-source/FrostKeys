@@ -251,8 +251,8 @@
     <!-- Message when backup is restored successfully -->
     <string name="backup_restored">Backup restored successfully!</string>
     <string name="backup_created_success">FrostKeys (.fsk) backup saved successfully!</string>
-    <string name="backup_cat_theme_title">Theme, Liquid Glass &amp; Appearance</string>
-    <string name="backup_cat_theme_desc">Colors, Liquid/Frosted Glass effects, rounded corners, styles, and custom colors</string>
+    <string name="backup_cat_theme_title">Theme &amp; Appearance</string>
+    <string name="backup_cat_theme_desc">Colors, Frosted Glass effects, rounded corners, styles, and custom colors</string>
     <string name="backup_cat_toolbar_title">Toolbar &amp; Quick Shortcuts</string>
     <string name="backup_cat_toolbar_desc">Toolbar key orders, custom keys, access point menus, and popup keys</string>
     <string name="backup_cat_layout_title">Layout &amp; Floating Keyboard</string>
@@ -817,7 +817,6 @@ New dictionary:
     <!-- Theme name for violette theme -->
     <string name="theme_name_violette" tools:keep="@string/theme_name_violette">Violette</string>
     <string name="theme_name_frosted_glass">Frosted Glass</string>
-    <string name="theme_name_liquid_glass">Liquid Glass</string>
     <string name="theme_frosted_glass_settings_header">Glass Theme Settings</string>
     <string name="pref_frosted_blur_radius_title">Background Blur Radius</string>
     <string name="pref_frosted_key_transparency_title">Key Transparency</string>
@@ -828,7 +827,6 @@ New dictionary:
     <string name="pref_frosted_alphabet_vibrancy_title">Alphabet Key Vibrance</string>
     <string name="pref_frosted_dust_enabled_title">Glass Sparkles</string>
     <string name="pref_frosted_dust_alpha_title">Sparkle Intensity</string>
-    <string name="pref_liquid_glass_intensity_title">Liquid Glass Key Intensity</string>
     <string name="button_adjust_frosted_glass">Adjust Glass Effects</string>
     <string name="frosted_glass_blur_unsupported_title">Background blur is not supported on this device</string>
     <string name="frosted_glass_blur_unsupported_message">%1$s does not support the live background blur required for the Frosted Glass keyboard effect. The theme will use a readable translucent tint instead.\n\nMinimum requirements for live blur:\n- Android 12 or newer with system window blur enabled, or Samsung Android 11 with Samsung legacy blur support.\n- A GPU and vendor firmware that expose live window blur to third-party app or IME windows.\n- On Samsung Android 12 or newer, support for SemBlurInfo live window blur. Captured side-panel blur requires privileged system access and cannot be used by a third-party keyboard.\n\nOlder budget and mid-range Samsung models may expose the API but still reject live window blur at runtime.</string>

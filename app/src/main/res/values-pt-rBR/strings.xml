@@ -559,7 +559,6 @@
     <string name="layout_myanmar_basic" tools:keep="@string/layout_myanmar_basic">Basic</string>
     <string name="style_name_Default" tools:keep="@string/style_name_Default">Padrão</string>
     <string name="theme_name_frosted_glass">Vidro fosco</string>
-    <string name="theme_name_liquid_glass">Vidro Líquido (Liquid Glass)</string>
     <string name="theme_frosted_glass_settings_header">Configurações do Vidro Fosco</string>
     <string name="pref_frosted_blur_radius_title">Raio do desfoque de fundo</string>
     <string name="pref_frosted_key_transparency_title">Transparência das teclas</string>
@@ -570,7 +569,6 @@
     <string name="pref_frosted_alphabet_vibrancy_title">Vivacidade das teclas do alfabeto</string>
     <string name="pref_frosted_dust_enabled_title">Brilhos no vidro</string>
     <string name="pref_frosted_dust_alpha_title">Intensidade dos brilhos</string>
-    <string name="pref_liquid_glass_intensity_title">Intensidade do Vidro Líquido (Teclas)</string>
     <string name="button_adjust_frosted_glass">Ajustar vidro fosco</string>
     <string name="frosted_glass_blur_unsupported_title">O desfoque de fundo não é suportado neste dispositivo</string>
     <string name="frosted_glass_blur_unsupported_message">%1$s não suporta o desfoque de fundo em tempo real necessário para o efeito de teclado Vidro Fosco. O tema usará, em vez disso, um tom translúcido legível.\n\nRequisitos mínimos para o desfoque em tempo real:\n- Android 12 ou mais recente com o desfoque de janelas do sistema ativado, ou Samsung Android 11 com suporte ao desfoque legado da Samsung.\n- Uma GPU e firmware do fabricante que exponham o desfoque de janela em tempo real para apps de terceiros ou janelas de IME.\n- No Samsung Android 12 ou mais recente, suporte ao desfoque de janela em tempo real SemBlurInfo. O desfoque de painel lateral capturado exige acesso privilegiado ao sistema e não pode ser usado por um teclado de terceiros.\n\nModelos Samsung mais antigos, de entrada ou intermediários, podem expor a API mas ainda assim recusar o desfoque de janela em tempo real durante a execução.</string>
@@ -649,8 +647,8 @@
 
     <string name="backup_restored">Backup e personalização restaurados com sucesso!</string>
     <string name="backup_created_success">Personalização do FrostKeys (.fsk) salva com sucesso!</string>
-    <string name="backup_cat_theme_title">Tema, Vidro Líquido e Visual</string>
-    <string name="backup_cat_theme_desc">Cores, efeitos Liquid/Frosted Glass, cantos arredondados, estilos e cores personalizadas</string>
+    <string name="backup_cat_theme_title">Tema, Vidro Fosco e Visual</string>
+    <string name="backup_cat_theme_desc">Cores, efeitos Frosted Glass, cantos arredondados, estilos e cores personalizadas</string>
     <string name="backup_cat_toolbar_title">Barra de Ferramentas e Atalhos</string>
     <string name="backup_cat_toolbar_desc">Ordem das teclas da barra, teclas personalizadas, menus de acesso e pop-ups</string>
     <string name="backup_cat_layout_title">Layout e Teclado Flutuante</string>
