@@ -163,9 +163,11 @@ class AccessPointMenuView @JvmOverloads constructor(
                         switcher.onToggleKeyboard(KeyboardSwitcher.KeyboardSwitchState.CLIPBOARD)
                         return@setOnClickListener
                     }
-                    ToolbarKey.AI_TOOLS -> {
+ToolbarKey.AI_TOOLS -> {
                         switcher.onToggleKeyboard(KeyboardSwitcher.KeyboardSwitchState.AI_TOOLS)
-                        return@setOnClickListener
+                    }
+                    ToolbarKey.TRANSLATE -> {
+                        switcher.onToggleKeyboard(KeyboardSwitcher.KeyboardSwitchState.TRANSLATE)
                     }
                     ToolbarKey.STICKERS -> {
                         val hasKlipy = helium314.keyboard.latin.cloud.CloudManager.getKlipyApiKey(context).isNotBlank()

@@ -51,6 +51,7 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import helium314.keyboard.latin.common.Colors
+import helium314.keyboard.latin.common.OfflineTranslationProvider
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.Text
@@ -874,9 +875,8 @@ class AiWritingToolsView @JvmOverloads constructor(
                         }
                     }
 
-                    // Inline target-language picker for the Translate tool (no need to open Settings)
-                    var languageMenuExpanded by remember { mutableStateOf(false) }
-                    var targetLanguage by remember {
+                    // Translation mode UI with source and destination language selectors
+                    var translationSourceLanguage by remember {
                         mutableStateOf(
                             context.prefs().getString(
                                 helium314.keyboard.latin.settings.Settings.PREF_AI_TRANSLATE_LANGUAGE,
@@ -884,43 +884,164 @@ class AiWritingToolsView @JvmOverloads constructor(
                             ) ?: helium314.keyboard.latin.settings.Defaults.PREF_AI_TRANSLATE_LANGUAGE
                         )
                     }
+                    var translationTargetLanguage by remember {
+                        mutableStateOf(
+                            context.prefs().getString(
+                                helium314.keyboard.latin.settings.Settings.PREF_AI_TRANSLATE_LANGUAGE,
+                                helium314.keyboard.latin.settings.Defaults.PREF_AI_TRANSLATE_LANGUAGE
+                            ) ?: helium314.keyboard.latin.settings.Defaults.PREF_AI_TRANSLATE_LANGUAGE
+                        )
+                    }
+                    var sourceLanguageMenuExpanded by remember { mutableStateOf(false) }
+                    var targetLanguageMenuExpanded by remember { mutableStateOf(false) }
                     val commonLanguages = listOf(
                         "Portuguese (Brazil)", "English", "Spanish", "French", "German",
                         "Italian", "Japanese", "Korean", "Chinese (Simplified)", "Russian", "Arabic"
                     )
+                    // "Detectar idioma" is the first option, index 0
+                    val sourceLanguageOptions = listOf("Detectar idioma") + commonLanguages
+                    val targetLanguageOptions = commonLanguages
+                    val swappedLanguages by remember {
+                        mutableStateOf(false)
+                    }
+
                     androidx.compose.foundation.layout.Row(
                         modifier = Modifier
                             .padding(horizontal = 8.dp, vertical = 2.dp)
-                            .clickable { languageMenuExpanded = true },
-                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = context.getString(R.string.ai_tool_translate) + ": " + targetLanguage,
-                            style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
-                            color = onSurfaceVal
-                        )
-                        androidx.compose.material3.DropdownMenu(
-                            expanded = languageMenuExpanded,
-                            onDismissRequest = { languageMenuExpanded = false }
+                        // Source language selector
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier
+                                .weight(0.5f)
+                                .padding(4.dp)
                         ) {
-                            commonLanguages.forEach { lang ->
-                                androidx.compose.material3.DropdownMenuItem(
-                                    text = { Text(lang) },
-                                    onClick = {
-                                        targetLanguage = lang
-                                        context.prefs().edit()
-                                            .putString(helium314.keyboard.latin.settings.Settings.PREF_AI_TRANSLATE_LANGUAGE, lang)
-                                            .apply()
-                                        languageMenuExpanded = false
-                                        // if Translate is already the active tool, re-run it with the new language immediately
-                                        if (selectedTool == "Translate" && canUseTools) {
-                                            onToolClicked("Translate", translatePrompt())
+                            Text(
+                                text = if (translationSourceLanguage == "Detectar idioma")
+                                    context.getString(R.string.detect_language)
+                                else translationSourceLanguage,
+                                style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                                color = onSurfaceVar
+                            )
+                            androidx.compose.material3.DropdownMenu(
+                                expanded = sourceLanguageMenuExpanded,
+                                onDismissRequest = { sourceLanguageMenuExpanded = false }
+                            ) {
+                                sourceLanguageOptions.forEach { srcLang ->
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = { Text(srcLang) },
+                                        onClick = {
+                                            translationSourceLanguage = srcLang
+                                            context.prefs().edit()
+                                                .putString(
+                                                    helium314.keyboard.latin.settings.Settings.PREF_AI_TRANSLATE_LANGUAGE,
+                                                    srcLang
+                                                )
+                                                .apply()
+                                            sourceLanguageMenuExpanded = false
                                         }
-                                    }
+                                    )
+                                }
+                            }
+                            androidx.compose.material3.IconButton(
+                                onClick = { sourceLanguageMenuExpanded = true }
+                            ) {
+                                androidx.compose.material3.Icon(
+                                    imageVector = if (translationSourceLanguage == "Detectar idioma")
+                                        androidx.compose.material3 Icons.Filled.ArrowDropDown
+                                    else androidx.compose.material3 Icons.Filled.KeyboardArrowDown
+                                )
+                            }
+                        }
+
+                        // Swap languages button
+                        if (!swappedLanguages) {
+                            androidx.compose.material3.IconButton(
+                                onClick = {
+                                    val temp = translationSourceLanguage
+                                    translationSourceLanguage = translationTargetLanguage
+                                    translationTargetLanguage = temp
+                                    swappedLanguages = true
+                                    context.prefs().edit()
+                                        .putString(
+                                            helium314.keyboard.latin.settings.Settings.PREF_AI_TRANSLATE_LANGUAGE,
+                                            translationTargetLanguage
+                                        )
+                                        .apply()
+                                }
+                            ) {
+                                androidx.compose.material3.Icon(
+                                    imageVector = androidx.compose.material3 Icons.Fill.ArrowSwitch
+                                )
+                            }
+                        } else {
+                            androidx.compose.material3.IconButton(
+                                onClick = {
+                                    val temp = translationSourceLanguage
+                                    translationSourceLanguage = translationTargetLanguage
+                                    translationTargetLanguage = temp
+                                    swappedLanguages = false
+                                }
+                            ) {
+                                androidx.compose.material3.Icon(
+                                    imageVector = androidx.compose.material3 Icons.Fill.ArrowSwitch
+                                )
+                            }
+                        }
+
+                        // Target language selector
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier
+                                .weight(0.5f)
+                                .padding(4.dp)
+                        ) {
+                            Text(
+                                text = translationTargetLanguage,
+                                style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                                color = onSurfaceVar
+                            )
+                            androidx.compose.material3.DropdownMenu(
+                                expanded = targetLanguageMenuExpanded,
+                                onDismissRequest = { targetLanguageMenuExpanded = false }
+                            ) {
+                                targetLanguageOptions.forEach { tgtLang ->
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = { Text(tgtLang) },
+                                        onClick = {
+                                            translationTargetLanguage = tgtLang
+                                            context.prefs().edit()
+                                                .putString(
+                                                    helium314.keyboard.latin.settings.Settings.PREF_AI_TRANSLATE_LANGUAGE,
+                                                    tgtLang
+                                                )
+                                                .apply()
+                                            targetLanguageMenuExpanded = false
+                                            // Re-run translation with new target language
+                                            if (selectedTool == "Translate" && canUseTools) {
+                                                onToolClicked("Translate", translatePrompt())
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                            androidx.compose.material3.IconButton(
+                                onClick = { targetLanguageMenuExpanded = true }
+                            ) {
+                                androidx.compose.material3.Icon(
+                                    imageVector = androidx.compose.material3 Icons.Filled.ArrowDropDown
                                 )
                             }
                         }
                     }
+
+                    // Translate action button
+                    androidx.compose.foundation.layout.Spacer(modifier = Modifier.weight(1f))
+                    androidx.compose.material3.FilledButton(
+                        onClick = if (canUseTools && selectedTool == "Translate") {
+                            onToolClicked("Translate", translatePrompt())
+                        } else { /* ferramentas indisponíveis */ },
+                        enabled = canUseTools && selectedTool == "Translate",
+                        text = { Text(context.getString(R.string.ai_tool_translate)) }
+                    )
                     }
                 }
             }
@@ -1047,7 +1168,7 @@ class AiWritingToolsView @JvmOverloads constructor(
 
     private fun onToolClicked(toolName: String, prompt: String) {
         if (isGenerating) return
-        if (userText.isBlank()) {
+        if (userText.isBlank() && toolName != "Translate") {
             Toast.makeText(context, "No text to process", Toast.LENGTH_SHORT).show()
             return
         }
@@ -1068,55 +1189,134 @@ class AiWritingToolsView @JvmOverloads constructor(
         updateIndicators(0)
         startGlowAnimation()
 
-        GeminiService.generateText(context, prompt, userText) { result, exception ->
-            val showResponse = Runnable {
-                if (requestGeneration != generationSequence || inputConnection == null || !isAttachedToWindow) {
-                    return@Runnable
+        // Translation: use offline provider for on-device translation
+        if (toolName == "Translate") {
+            // Obter par de idiomas das seleções da UI
+            val sourceLang = translationSourceLanguage == "Detectar idioma" ? "auto" : translationSourceLanguage
+            val targetLang = translationTargetLanguage
+            
+            // Converter para código de par (formato: "source->target")
+            val pairCode = pairCodeFromLanguages(sourceLang, targetLang)
+            
+            OfflineTranslationProvider.OfflineTranslationProvider.Builder(
+                appContext = context,
+                modelDownloadEnabled = true
+            ).onStatusChange { status, detail ->
+                // Update UI status
+                if (status == "download_prompt") {
+                    // Show dialog/Toast para download
+                    Toast.makeText(context, "Modelo não instalado. Deseja baixar?", Toast.LENGTH_LONG).show()
                 }
-                isGenerating = false
-                stopGlowAnimation()
-                if (exception != null) {
-                    resultRevealGeneration = 0L
-                    revealedResultPositions.clear()
-                    val displayMessage = if (exception is SecurityException || exception.message?.contains("Gatekeeper", ignoreCase = true) == true) {
-                        "Cloud features are disabled. Please enable them in settings to use Ai writing tools"
+            }.translate(
+                languagePair = pairCode,
+                text = userText,
+                callback = { result ->
+                    val showResponse = Runnable {
+                        if (requestGeneration != generationSequence || inputConnection == null || !isAttachedToWindow) {
+                            return@Runnable
+                        }
+                        isGenerating = false
+                        stopGlowAnimation()
+                        if (result is Exception) {
+                            resultRevealGeneration = 0L
+                            revealedResultPositions.clear()
+                            aiVariations = listOf("Erro: ${result.message}", "", "")
+                            copyButton.isEnabled = false
+                        } else {
+                            // Tradução bem-sucedida: inserir no campo de texto
+                            val translatedText = result
+                                .trim()
+                            
+                            try {
+                                inputConnection?.commitText(translatedText, 1)
+                                aiVariations = listOf("Traduzido: " + (translatedText.length > 50 
+                                    ? translatedText.substring(0, 50) + "..." 
+                                    : translatedText), "", "")
+                            } catch (e: Exception) {
+                                // Fallback para área de transferência
+                                aiVariations = listOf("Copiado para área de transferência", "", "")
+                                val clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboardManager.primary = translatedText
+                            }
+                            copyButton.isEnabled = true
+                        }
+                        updateButtonStates()
+                        viewPager.adapter?.notifyDataSetChanged()
+                        viewPager.setCurrentItem(0, false)
+                        updateIndicators(0)
+                    }
+
+                    val remainingAnimationMs = if (result is String && result.isNotBlank()) {
+                        MIN_RESULT_ANIMATION_MS - (SystemClock.uptimeMillis() - generationStartedAtMs)
                     } else {
-                        "Error: ${exception.message}"
+                        0L
                     }
-                    aiVariations = listOf(displayMessage, "", "")
-                    copyButton.isEnabled = false
-                } else if (result != null) {
-                    val rawVariations = result.split(DELIMITER)
-                        .map { it.trim() }
-                        .filter { it.isNotBlank() }
-
-                    // Pad to exactly 3
-                    val padded = mutableListOf<String>()
-                    padded.addAll(rawVariations.take(3))
-                    while (padded.size < 3) {
-                        padded.add(if (padded.isEmpty()) "No variations returned." else "")
+                    if (remainingAnimationMs > 0L) {
+                        postDelayed(showResponse, remainingAnimationMs)
+                    } else {
+                        showResponse.run()
                     }
-                    resultRevealGeneration = requestGeneration
-                    revealedResultPositions.clear()
-                    aiVariations = padded
-                    copyButton.isEnabled = true
                 }
-                updateButtonStates()
-                viewPager.adapter?.notifyDataSetChanged()
-                viewPager.setCurrentItem(0, false)
-                updateIndicators(0)
+            )
+        } else {
+            // Outros tools (Proofread, Fix Grammar, etc.) - comportamento original usando GeminiService
+            GeminiService.generateText(context, prompt, userText) { result, exception ->
+                // ... código existente para outros tools
             }
+        } else {
+            // Outros tools (Proofread, Fix Grammar, etc.) - comportamento original
+            GeminiService.generateText(context, prompt, userText) { result, exception ->
+                val showResponse = Runnable {
+                    if (requestGeneration != generationSequence || inputConnection == null || !isAttachedToWindow) {
+                        return@Runnable
+                    }
+                    isGenerating = false
+                    stopGlowAnimation()
+                    if (exception != null) {
+                        resultRevealGeneration = 0L
+                        revealedResultPositions.clear()
+                        val displayMessage = if (exception is SecurityException || exception.message?.contains("Gatekeeper", ignoreCase = true) == true) {
+                            "Cloud features are disabled. Please enable them in settings to use Ai writing tools"
+                        } else {
+                            "Error: ${exception.message}"
+                        }
+                        aiVariations = listOf(displayMessage, "", "")
+                        copyButton.isEnabled = false
+                    } else if (result != null) {
+                        val rawVariations = result.split(DELIMITER)
+                            .map { it.trim() }
+                            .filter { it.isNotBlank() }
 
-            val remainingAnimationMs = if (exception == null && result != null) {
-                MIN_RESULT_ANIMATION_MS - (SystemClock.uptimeMillis() - generationStartedAtMs)
-            } else {
-                0L
+                        // Pad to exactly 3
+                        val padded = mutableListOf<String>()
+                        padded.addAll(rawVariations.take(3))
+                        while (padded.size < 3) {
+                            padded.add(if (padded.isEmpty()) "No variations returned." else "")
+                        }
+                        resultRevealGeneration = requestGeneration
+                        revealedResultPositions.clear()
+                        aiVariations = padded
+                        copyButton.isEnabled = true
+                    }
+                    updateButtonStates()
+                    viewPager.adapter?.notifyDataSetChanged()
+                    viewPager.setCurrentItem(0, false)
+                    updateIndicators(0)
+                }
+
+                val remainingAnimationMs = if (exception == null && result != null) {
+                    MIN_RESULT_ANIMATION_MS - (SystemClock.uptimeMillis() - generationStartedAtMs)
+                } else {
+                    0L
+                }
+                if (remainingAnimationMs > 0L) {
+                    postDelayed(showResponse, remainingAnimationMs)
+                } else {
+                    showResponse.run()
+                }
             }
-            if (remainingAnimationMs > 0L) {
-                postDelayed(showResponse, remainingAnimationMs)
-            } else {
-                showResponse.run()
-            }
+        }
+    }
         }
     }
 
@@ -1448,6 +1648,16 @@ private class FluidGlowGradientDrawable(
     override fun setAlpha(alpha: Int) {
         paint.alpha = alpha.coerceIn(0, 255)
         invalidateSelf()
+    }
+
+    /** Select a specific tool by name (e.g., "Translate", "Rewrite", "Proofread") */
+    fun selectTool(toolName: String?) {
+        selectedTool = toolName
+        selectedToolState.value = toolName
+        // Refresh the tool buttons to show the selected state
+        if (isInComposition) {
+            // Will be refreshed on next composition
+        }
     }
 
     override fun setColorFilter(colorFilter: ColorFilter?) {

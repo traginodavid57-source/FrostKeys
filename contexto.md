@@ -11,7 +11,7 @@ Este documento serve como a principal referência de contexto de engenharia, arq
 - **Package Base**: `helium314.keyboard.latin`
 - **Origem**: Fork avançado do [HeliBoard](https://github.com/HeliBorg/HeliBoard) (que por sua vez descende do OpenBoard e AOSP LatinIME).
 - **Natureza da Aplicação**: Teclado virtual completo para Android (**IME - Input Method Editor**), focado em privacidade e customização moderna.
-- **Diferencial**: Combina a base offline e segura do HeliBoard com efeitos visuais modernos (**Frosted/Liquid Glass Blur**), suporte a **Emoji Kitchen** (geração de figurinhas em WebP 512x512 compatíveis com WhatsApp), painel de mídia **Klipy** (GIFs e stickers animados) e assistente de escrita opcional com **Google Gemini AI**.
+- **Diferencial**: Combina a base offline e segura do HeliBoard com efeitos visuais modernos (**Frosted Glass Blur**), suporte a **Emoji Kitchen** (geração de figurinhas em WebP 512x512 compatíveis com WhatsApp), painel de mídia **Klipy** (GIFs e stickers animados) e assistente de escrita opcional com **Google Gemini AI**.
 - **Licença**: **GPL v3.0** (código derivado) com componentes Apache 2.0 (AOSP).
 
 ---
@@ -76,7 +76,7 @@ FrostKeys-main/
 - **Formato para WhatsApp**: O WhatsApp exige figurinhas em formato **WebP**, sem animação (ou animadas estritas), com dimensões exatas de **512x512** pixels e tamanho controlado.
 - **Compartilhamento Rico**: As figurinhas são entregues via `InputContentInfoCompat` com `FileProvider` / `StickerContentProvider` configurado com a autoridade `com.orion.frostkeys.stickercontentprovider` (ou sufixo `.debug`).
 
-### 4.2. Frosted Glass / Liquid Glass UI
+### 4.2. Frosted Glass UI
 - O efeito de desfoque de fundo usa a API nativa de **Window Blur** do Android 12+ (`WindowManager.LayoutParams.FLAG_BLUR_BEHIND` ou `RenderEffect`).
 - **Atenção**: Em dispositivos anteriores ao Android 12 ou ROMs de fabricantes que desabilitaram o blur, o código possui fallback para cores sólidas com transparência para evitar crashes do sistema de renderização.
 
