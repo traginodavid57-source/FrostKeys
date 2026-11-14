@@ -17,19 +17,6 @@
         android:scaleType="centerCrop"
         android:visibility="gone" />
 
-    android:gravity="center"
-    android:paddingEnd="12dp"
-    android:layout_width="wrap_content"
-    android:layout_height="match_parent"
-    tools:ignore="RtlSymmetry">
-    <ImageView
-        android:id="@+id/clipboard_suggestion_preview"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
-        android:layout_marginStart="8dp"
-        android:contentDescription="@string/spoken_clipboard_suggestion"
-        android:scaleType="centerCrop"
-        android:visibility="gone" />
     <TextView
         android:id="@+id/clipboard_suggestion_text"
         android:layout_width="wrap_content"
@@ -59,21 +46,5 @@
         android:scaleType="fitCenter"
         android:minWidth="0dp"
         android:minHeight="0dp" />
-        android:drawablePadding="3dp"
-        android:paddingHorizontal="12dp"
-        android:hapticFeedbackEnabled="false"
-        android:soundEffectsEnabled="false"
-        android:singleLine="true"
-        android:gravity="center"
-        android:ellipsize="end"
-        android:textStyle="bold"
-        style="?android:attr/textAppearanceSmall" />
-    <ImageView
-        android:id="@+id/clipboard_suggestion_close"
-        android:contentDescription="@string/spoken_clipboard_suggestion"
-        android:src="@drawable/ic_close"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:gravity="center" />
 
 </LinearLayout>
