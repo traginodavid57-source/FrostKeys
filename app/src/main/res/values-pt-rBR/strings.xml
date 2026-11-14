@@ -23,6 +23,8 @@
     <string name="use_double_space_period_summary">Tocar duas vezes na barra de espaço insere um ponto seguido por um espaço</string>
     <string name="auto_cap">Maiúsculas automáticas</string>
     <string name="auto_cap_summary">Começar cada palavra de cada frase com letra maiúscula</string>
+    <string name="emoji_kitchen_title">Emoji Kitchen</string>
+    <string name="emoji_kitchen_summary">Exibir sugestões de figurinhas combinadas do Emoji Kitchen ao inserir emojis</string>
     <string name="prefs_block_potentially_offensive_title">Bloquear palavras ofensivas</string>
     <string name="prefs_block_potentially_offensive_summary">Não sugerir palavras potencialmente ofensivas</string>
     <string name="autocorrect">Correção automática</string>
@@ -161,6 +163,9 @@
     <string name="voice" tools:keep="@string/voice">Entrada de voz</string>
     <string name="select_word" tools:keep="@string/select_word">Selecionar palavra</string>
     <string name="one_handed" tools:keep="@string/one_handed">Modo de uma mão só</string>
+    <string name="text_edit" tools:keep="@string/text_edit">Editar texto</string>
+    <string name="floating" tools:keep="@string/floating">Teclado flutuante</string>
+    <string name="dock_keyboard" tools:keep="@string/dock_keyboard">Fixar teclado</string>
     <string name="show_popup_hints">Mostrar dicas funcionais</string>
     <string name="load_gesture_library_button_delete">Apagar biblioteca</string>
     <string name="localized_number_row_summary">Preferir números localizados em vez de latim</string>
@@ -496,4 +501,177 @@
     <string name="toolbar_swipe_down_to_hide_summary">Deslize para baixo na barra de ferramentas para fechar o teclado</string>
     <string name="gesture_data_please_switch_keyboard">Mude pro %s</string>
     <string name="gesture_data_share_limit">Para evitar passar dos limites de tamanho, somente as primeiras %s palavras serão exportadas</string>
+
+    <!-- FrostKeys: traduções adicionadas para completar cobertura pt-BR -->
+    <string name="cloud_features">Recursos de Nuvem e IA</string>
+    <string name="cloud_features_summary">Chave mestra. Permite que o teclado se conecte à internet APENAS para recursos explícitos, como Ferramentas de IA ou Busca de GIFs.</string>
+    <string name="test_connection">Testar conexão</string>
+    <string name="test_connection_summary">Envia um ping para httpbin.org para verificar o status do Gatekeeper.</string>
+    <string name="ai_tools">Ferramentas de IA</string>
+    <string name="resize">Redimensionar teclado</string>
+    <string name="gemini_api_key">Chave de API do Gemini</string>
+    <string name="gemini_api_key_summary">Insira sua chave pessoal de API do Google Gemini.</string>
+    <string name="klipy_api_key">Chave de API do Klipy</string>
+    <string name="klipy_api_key_summary">Insira sua chave pessoal de API do Klipy.</string>
+    <string name="send_gifs_as_stickers">Enviar GIFs como figurinhas</string>
+    <string name="send_gifs_as_stickers_summary">Quando ativado, os resultados da aba de GIFs usam o pipeline de figurinhas animadas. Desative para enviar GIFs como imagens GIF normais.</string>
+    <string name="ai_translate_language">Idioma alvo da tradução por IA</string>
+    <string name="ai_translate_language_summary">Idioma para o qual a ferramenta de IA "Traduzir" deve traduzir seu texto.</string>
+    <string name="ai_tool_translate">Traduzir</string>
+    <string name="contacts_permission_disclosure_title">Aviso sobre contatos</string>
+    <string name="contacts_permission_disclosure_message">O FrostKeys acessa os contatos do seu dispositivo somente para sugerir nomes de contatos enquanto você digita.\n\nSeus dados de contatos permanecem 100% privados e armazenados localmente no seu dispositivo. Eles nunca são enviados ou compartilhados com terceiros.</string>
+    <string name="use_5_word_suggestion_chips">Usar 5 sugestões de palavras</string>
+    <string name="use_5_word_suggestion_chips_summary">Mostrar 5 chips de sugestão de palavras em vez das 3 padrão</string>
+    <string name="custom_punctuation_suggestions">Definir sugestões de pontuação</string>
+    <string name="show_screenshots_in_clipboard">Mostrar capturas de tela e imagens copiadas recentes na área de transferência</string>
+    <string name="show_screenshots_in_clipboard_summary">Requer permissão de armazenamento. Mostra imagens copiadas e capturas de tela recentes das pastas padrão de Screenshots no histórico da área de transferência e na sugestão de colar</string>
+    <string name="gesture_not_loaded_summary">Biblioteca proprietária necessária. Toque para configurar.</string>
+    <string name="gesture_guide_title">Configuração da digitação por gestos</string>
+    <string name="gesture_guide_desc">O FrostKeys continua 100% offline e respeita sua privacidade. Devido a restrições de licenciamento, a biblioteca de digitação por gestos (deslizar) não pode vir junto com o app de código aberto por padrão. É necessário baixá-la e importá-la manualmente.</string>
+    <string name="gesture_guide_step1">1. Toque abaixo para baixar a biblioteca de gestos para a arquitetura do seu dispositivo (%s) do repositório OpenBoard.</string>
+    <string name="gesture_guide_step2">2. Toque no botão de importar e selecione o arquivo baixado para ativar a digitação por deslize. O FrostKeys reiniciará automaticamente.</string>
+    <string name="gesture_guide_download_btn">Baixar biblioteca de gestos (GitHub)</string>
+    <string name="gesture_guide_import_btn">Selecionar e importar arquivo da biblioteca</string>
+    <string name="cloud_intro_desc">Ative recursos inteligentes conectados à internet. Suas chaves de API são armazenadas com segurança no seu dispositivo e nunca são compartilhadas.\n\nPara gerar sua chave de API do Gemini:\n1. Toque no botão abaixo para abrir o Google AI Studio (aistudio.google.com).\n2. Faça login com sua conta Google.\n3. Toque no botão \'Create API Key\' (ou \'Get API Key\') no canto superior esquerdo.\n4. Selecione \'Create API Key in new project\', ou escolha um projeto existente.\n5. Aguarde a chave ser gerada e toque em \'Copy\' (começa com AIzaSy...).\n6. Cole a chave copiada no campo Chave de API do Gemini abaixo.</string>
+    <string name="gemini_get_key_btn">Obter chave de API do Gemini 🔑</string>
+    <string name="klipy_get_key_btn">Obter chave de API do Klipy 🔑</string>
+    <string name="dict_guide_title">Sugestões de palavras offline</string>
+    <string name="dict_guide_desc">O FrostKeys usa arquivos de dicionário offline para sugerir palavras enquanto você digita.\n\nPara baixar um dicionário (ou dicionário de emojis):\n1. Toque no botão abaixo para abrir a página de dicionários no Codeberg.\n2. Abra a pasta correspondente: \'dictionaries\' para idiomas padrão, ou \'emoji_cldr_signal_dictionaries\' para emojis.\n3. Localize e selecione o arquivo de dicionário do seu idioma.\n4. Toque no pequeno botão de download (ícone à direita) ou em \'View raw\' / \'Raw\' para baixar o arquivo.\n\n💡 Dica: toque diretamente em qualquer idioma na lista abaixo para obter um link direto de download do dicionário daquele idioma!</string>
+    <string name="dict_download_btn">Baixar dicionários (Codeberg)</string>
+    <string name="quick_setup_title">Configuração rápida do FrostKeys</string>
+    <string name="quick_setup_desc">Configure estes itens essenciais para liberar todo o potencial do FrostKeys:</string>
+    <string name="quick_setup_gesture_title">1. Configurar digitação por gestos (deslize)</string>
+    <string name="quick_setup_gesture_desc">Importe a biblioteca de gestos para a arquitetura do seu processador</string>
+    <string name="quick_setup_dict_title">2. Adicionar dicionários offline</string>
+    <string name="quick_setup_dict_desc">Baixe dicionários de sugestão de palavras e emojis</string>
+    <string name="quick_setup_cloud_title">3. Configurar chaves do Gemini e Klipy</string>
+    <string name="quick_setup_cloud_desc">Obtenha chaves de API pessoais para ferramentas inteligentes e busca de GIFs</string>
+    <string name="popup_keys_language" translatable="false" tools:keep="@string/popup_keys_language">@string/subtype_locale</string>
+    <string name="paste" tools:keep="@string/paste" translatable="false">@android:string/paste</string>
+    <string name="copy" tools:keep="@string/copy" translatable="false">@android:string/copy</string>
+    <string name="numpad" tools:keep="@string/numpad" translatable="false">@string/layout_numpad</string>
+    <string name="select_all" tools:keep="@string/select_all" translatable="false">@android:string/selectAll</string>
+    <string name="persistent_toolbar_key">Botão fixo da barra de ferramentas</string>
+    <string name="prefs_keyboard_corner_radius">Arredondamento das bordas do teclado</string>
+    <string name="prefs_persistent_emoji_row">Linha rápida de emojis</string>
+    <string name="custom_font_safeguard_warning">Este arquivo de fonte parece não suportar letras padrão (como \'a\') ou números.\n\nSe você carregá-lo como fonte principal do teclado, os rótulos das teclas podem aparecer completamente em branco.\n\nSe esta for uma fonte apenas de emojis ou ícones, carregue-a em \"Definir fonte de emoji personalizada a partir de arquivo\".\n\nDeseja mesmo carregar esta fonte?</string>
+    <string name="custom_emoji_font_safeguard_warning">Este arquivo de fonte parece suportar letras e números padrão.\n\nIsso geralmente significa que é uma fonte de texto comum, e não uma fonte de emoji personalizada.\n\nSe você quer definir a fonte principal do teclado, carregue-a em \"Definir fonte personalizada a partir de arquivo\".\n\nDeseja mesmo carregar isso como sua fonte de emoji personalizada?</string>
+    <string name="layout_myanmar_g" tools:keep="@string/layout_myanmar_g">Myanmar G</string>
+    <string name="layout_myanmar_basic" tools:keep="@string/layout_myanmar_basic">Basic</string>
+    <string name="style_name_Default" tools:keep="@string/style_name_Default">Padrão</string>
+    <string name="theme_name_frosted_glass">Vidro fosco</string>
+    <string name="theme_frosted_glass_settings_header">Configurações do Vidro Fosco</string>
+    <string name="pref_frosted_blur_radius_title">Raio do desfoque de fundo</string>
+    <string name="pref_frosted_key_transparency_title">Transparência das teclas</string>
+    <string name="pref_frosted_color_blend_title">Mistura de cor do papel de parede</string>
+    <string name="pref_frosted_saturation_title">Aumento de saturação de cor</string>
+    <string name="pref_frosted_bg_transparency_title">Transparência do fundo</string>
+    <string name="pref_frosted_special_vibrancy_title">Vivacidade das teclas especiais</string>
+    <string name="pref_frosted_alphabet_vibrancy_title">Vivacidade das teclas do alfabeto</string>
+    <string name="pref_frosted_dust_enabled_title">Brilhos no vidro</string>
+    <string name="pref_frosted_dust_alpha_title">Intensidade dos brilhos</string>
+    <string name="button_adjust_frosted_glass">Ajustar vidro fosco</string>
+    <string name="frosted_glass_blur_unsupported_title">O desfoque de fundo não é suportado neste dispositivo</string>
+    <string name="frosted_glass_blur_unsupported_message">%1$s não suporta o desfoque de fundo em tempo real necessário para o efeito de teclado Vidro Fosco. O tema usará, em vez disso, um tom translúcido legível.\n\nRequisitos mínimos para o desfoque em tempo real:\n- Android 12 ou mais recente com o desfoque de janelas do sistema ativado, ou Samsung Android 11 com suporte ao desfoque legado da Samsung.\n- Uma GPU e firmware do fabricante que exponham o desfoque de janela em tempo real para apps de terceiros ou janelas de IME.\n- No Samsung Android 12 ou mais recente, suporte ao desfoque de janela em tempo real SemBlurInfo. O desfoque de painel lateral capturado exige acesso privilegiado ao sistema e não pode ser usado por um teclado de terceiros.\n\nModelos Samsung mais antigos, de entrada ou intermediários, podem expor a API mas ainda assim recusar o desfoque de janela em tempo real durante a execução.</string>
+    <string name="frosted_glass_test_input_title">Teste as configurações do teclado aqui</string>
+    <string name="frosted_glass_test_wallpaper_button">Testar com seu papel de parede</string>
+    <string name="button_reset">Redefinir</string>
+    <string name="settings_screen_setup_wizard">Assistente de configuração</string>
+    <string name="settings_screen_setup_wizard_summary">Executar novamente as telas de configuração inicial</string>
+    <string name="join_telegram_community">Entrar na comunidade do Telegram</string>
+    <string name="privacy_policy">Política de privacidade</string>
+    <string name="privacy_policy_summary">Leia nossa política de privacidade online</string>
+    <string name="label_language_switch_key" tools:keep="@string/label_language_switch_key" translatable="false">@string/show_language_switch_key</string>
+    <string name="space_swipe_touchpad_mode_entry">Modo touchpad</string>
+    <string name="touchpad_sensitivity">Sensibilidade do touchpad</string>
+    <string name="touchpad_edge_scroll">Rolagem na borda do touchpad</string>
+    <string name="touchpad_edge_scroll_description">Rolar automaticamente ao deslizar até a borda do teclado</string>
+    <string name="toast_msg_content_paste_failed">Não foi possível enviar a mídia</string>
+    <string name="folded">Recolhido</string>
+    <string name="spell_check_suggestions">Mostrar sugestões do corretor ortográfico</string>
+    <string name="spell_check_suggestions_summary">Mostra sugestões ao selecionar uma palavra sublinhada em vermelho. Requer definir o app como corretor ortográfico padrão.</string>
+    <string name="klipy_search_hint">Buscar no Klipy</string>
+    <string name="tab_gifs">GIFs</string>
+    <string name="tab_stickers">Figurinhas</string>
+    <string name="gifs">GIFs</string>
+    <string name="stickers">Figurinhas</string>
+    <string name="klipy_clear_gif_history">Limpar todo o histórico de GIFs</string>
+    <string name="klipy_clear_sticker_history">Limpar todo o histórico de figurinhas</string>
+    <string name="klipy_clear_history_confirm_title_gif">Limpar todo o histórico de GIFs?</string>
+    <string name="klipy_clear_history_confirm_title_sticker">Limpar todo o histórico de figurinhas?</string>
+    <string name="klipy_clear_history_confirm_message">Isso remove apenas os itens recentes da aba atual do Klipy.</string>
+    <string name="klipy_clear_history_confirm_action">Limpar</string>
+    <string name="klipy_section_pinned">Fixados</string>
+    <string name="klipy_section_history">Histórico</string>
+    <string name="klipy_action_pin">Fixar</string>
+    <string name="klipy_action_unpin">Desafixar</string>
+    <string name="klipy_action_delete_from_history">Excluir do histórico</string>
+    <string name="klipy_history_long_press_hint">Toque e segure um item para fixar/excluir</string>
+    <string name="klipy_powered_by">Distribuído por Klipy</string>
+    <string name="cancel">Cancelar</string>
+    <string name="no_recent_items">Nenhum item recente</string>
+    <string name="no_results_found">Nenhum resultado encontrado</string>
+    <string name="ai_use_this">Usar este</string>
+    <string name="ai_applied">Aplicado</string>
+    <string name="pref_blur_render_override_title">Substituir método de renderização do desfoque</string>
+    <string name="pref_blur_render_override_summary">Substitua manualmente o método de renderização do desfoque de vidro fosco ou force o tom sólido alternativo.</string>
+    <string name="pref_native_background_blur_only_title">Desfoque nativo limitado (experimental)</string>
+    <string name="pref_native_background_blur_only_summary">Usa apenas Window.setBackgroundBlurRadius para o caminho de desfoque nativo e limpa FLAG_BLUR_BEHIND.</string>
+    <string name="blur_render_override_auto_entry">Automático (Padrão)</string>
+    <string name="blur_render_override_force_native_entry">Forçar desfoque nativo do Android</string>
+    <string name="blur_render_override_force_samsung_entry">Forçar desfoque proprietário Samsung</string>
+    <string name="blur_render_override_force_solid_entry">Forçar tom sólido alternativo</string>
+    <string name="pref_preview_render_mode_title">Modo de renderização da prévia</string>
+    <string name="pref_preview_render_mode_summary">Escolha como as prévias de teclas e gestos são renderizadas para testes de atraso.</string>
+    <string name="preview_render_mode_popup_entry">Janela pop-up</string>
+    <string name="preview_render_mode_direct_entry">Desenho direto</string>
+    <string name="preview_render_mode_off_entry">Desativado</string>
+    <string-array name="pref_blur_render_override_entries">
+        <item>Automático (Padrão)</item>
+        <item>Forçar desfoque nativo do Android</item>
+        <item>Forçar desfoque proprietário Samsung</item>
+        <item>Forçar tom sólido alternativo</item>
+    </string-array>
+    <string-array name="pref_blur_render_override_values">
+        <item>auto</item>
+        <item>force_native</item>
+        <item>force_samsung</item>
+        <item>force_solid</item>
+    </string-array>
+    <string name="pref_compat_input_mode_title">Modo de entrada de compatibilidade</string>
+    <string name="pref_compat_input_mode_summary">Ignora os sublinhados de composição padrão para resolver atraso de digitação, texto duplicado e problemas de entrada em WebViews e apps lentos.</string>
+    <string name="compat_input_mode_standard">Padrão (padrão do Android)</string>
+    <string name="compat_input_mode_auto">Automático (Recomendado)</string>
+    <string name="compat_input_mode_auto_shadow">Automático com sugestões (Experimental)</string>
+    <string name="compat_input_mode_force_internal">Forçar composição interna</string>
+    <string name="compat_input_mode_force_raw">Forçar sem composição (envio direto)</string>
+
+    <string name="backup_created_success">Personalização do FrostKeys (.fsk) salva com sucesso!</string>
+    <string name="backup_cat_theme_title">Tema, Vidro Fosco e Visual</string>
+    <string name="backup_cat_theme_desc">Cores, efeitos Frosted Glass, cantos arredondados, estilos e cores personalizadas</string>
+    <string name="backup_cat_toolbar_title">Barra de Ferramentas e Atalhos</string>
+    <string name="backup_cat_toolbar_desc">Ordem das teclas da barra, teclas personalizadas, menus de acesso e pop-ups</string>
+    <string name="backup_cat_layout_title">Layout e Teclado Flutuante</string>
+    <string name="backup_cat_layout_desc">Escala e posição do modo flutuante, modo de uma mão, teclado dividido e alturas</string>
+    <string name="backup_cat_typing_title">Digitação, Gestos e Preferências</string>
+    <string name="backup_cat_typing_desc">Vibração tátil, sons, digitação por gestos, autocorreção e área de transferência</string>
+    <string name="backup_cat_dictionaries_title">Dicionários do Usuário e Layouts</string>
+    <string name="backup_cat_dictionaries_desc">Banco de palavras aprendidas, dicionário pessoal e ficheiros de layouts</string>
+    <string name="tab_export_customization">Exportar e Compartilhar (.fsk)</string>
+    <string name="tab_restore_customization">Restaurar (.fsk / .zip)</string>
+    <string name="export_categories_prompt">Selecione quais categorias de personalização deseja incluir no arquivo .fsk:</string>
+    <string name="restore_categories_prompt">Selecione quais categorias deseja restaurar no FrostKeys:</string>
+    <string name="button_select_fsk_file">Selecionar arquivo .fsk ou .zip</string>
+    <string name="button_choose_another_file">Escolher outro arquivo</string>
+    <string name="button_try_again">Tentar novamente</string>
+    <string name="button_share_friend">Compartilhar com Amigo</string>
+    <string name="button_save_fsk">Salvar Arquivo .fsk</string>
+    <string name="button_restore_selected">Restaurar Selecionados</string>
+    <string name="backup_invalid_format">Arquivo de personalização do FrostKeys inválido ou não reconhecido.</string>
+    <string name="backup_select_at_least_one">Por favor, selecione pelo menos uma categoria.</string>
+    <string name="share_backup_subject">Minha Personalização do FrostKeys</string>
+    <string name="share_backup_text">Aqui está a minha personalização do FrostKeys (.fsk)! Abra nas Configurações do FrostKeys para importar o tema e as configurações.</string>
+    <string name="share_backup_title">Compartilhar Personalização do FrostKeys (.fsk)</string>
+    <string name="deselect_all">Desmarcar tudo</string>
+    <string name="dialog_cancel">Cancelar</string>
 </resources>

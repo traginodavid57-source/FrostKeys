@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/floating_control_bar"
+    android:layout_width="match_parent"
+    android:layout_height="36dp"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="4dp"
+    android:visibility="gone"
+    android:background="@android:color/transparent">
+
+    <ImageButton
+        android:id="@+id/btn_floating_dock"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:padding="6dp"
+        android:scaleType="fitCenter"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:src="@drawable/ic_chevron_down"
+        android:contentDescription="@string/floating" />
+
+    <FrameLayout
+        android:id="@+id/floating_drag_handle_container"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:clickable="true"
+        android:focusable="true">
+
+        <View
+            android:id="@+id/floating_drag_handle_pill"
+            android:layout_width="108dp"
+            android:layout_height="4.5dp"
+            android:layout_gravity="center"
+            android:background="@drawable/floating_drag_handle_bg" />
+    </FrameLayout>
+
+    <View
+        android:id="@+id/floating_spacer_right"
+        android:layout_width="32dp"
+        android:layout_height="32dp" />
+
+</LinearLayout>
+

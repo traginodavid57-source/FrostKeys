@@ -24,6 +24,8 @@
     <string name="use_double_space_period_summary">"Tocar duas vezes na barra de espaço insere um ponto seguido de espaço"</string>
     <string name="auto_cap">"Capitalização automática"</string>
     <string name="auto_cap_summary">"Iniciar a primeira palavra de cada frase com letra maiúscula"</string>
+    <string name="emoji_kitchen_title">"Emoji Kitchen"</string>
+    <string name="emoji_kitchen_summary">"Exibir sugestões de figurinhas combinadas do Emoji Kitchen ao inserir emojis"</string>
     <string name="edit_personal_dictionary">"Dicionário pessoal"</string>
     <string name="main_dictionary">"Dicionário principal"</string>
     <string name="prefs_show_suggestions">"Mostrar sugestões de correção"</string>
@@ -217,6 +219,8 @@
     <string name="popup_keys_language_priority" tools:keep="@string/popup_keys_language_priority">Idioma (prioridade)</string>
     <string name="clipboard" tools:keep="@string/clipboard">Área de transferência</string>
     <string name="one_handed" tools:keep="@string/one_handed">Modo de uma mão</string>
+    <string name="floating" tools:keep="@string/floating">Teclado flutuante</string>
+    <string name="dock_keyboard" tools:keep="@string/dock_keyboard">Fixar teclado</string>
     <string name="page_start" tools:keep="@string/page_start">Início da página</string>
     <string name="popup_keys_number" tools:keep="@string/popup_keys_number">Linha de números</string>
     <string name="left" tools:keep="@string/left">Esquerda</string>
@@ -441,4 +445,45 @@
     <string name="number_row_in_symbols">Mostrar fila de números no modo de símbolos</string>
     <string name="custom_emoji_font">Definir fonte de emojis personalizada de ficheiro</string>
     <string name="layout_functional_keys_khipro" tools:keep="@string/layout_functional_keys">Teclas funcionais (Khipro)</string>
+    <string name="theme_name_frosted_glass">Vidro Fosco (Frosted Glass)</string>
+    <string name="theme_frosted_glass_settings_header">Definições de Efeito Vidro</string>
+    <string name="pref_frosted_blur_radius_title">Raio de Desfoque do Fundo</string>
+    <string name="pref_frosted_key_transparency_title">Transparência das Teclas</string>
+    <string name="pref_frosted_color_blend_title">Mesclagem de Cor do Papel de Parede</string>
+    <string name="pref_frosted_saturation_title">Aumento de Saturação</string>
+    <string name="pref_frosted_bg_transparency_title">Transparência do Fundo</string>
+    <string name="pref_frosted_special_vibrancy_title">Vibrância das Teclas Especiais</string>
+    <string name="pref_frosted_alphabet_vibrancy_title">Vibrância das Teclas de Letras</string>
+    <string name="pref_frosted_dust_enabled_title">Partículas de Brilho</string>
+    <string name="pref_frosted_dust_alpha_title">Intensidade do Brilho</string>
+    <string name="button_adjust_frosted_glass">Ajustar Efeitos de Vidro</string>
+
+    <string name="backup_created_success">Personalização do FrostKeys (.fsk) salva com sucesso!</string>
+    <string name="backup_cat_theme_title">Tema, Vidro Fosco e Visual</string>
+    <string name="backup_cat_theme_desc">Cores, efeitos Frosted Glass, cantos arredondados, estilos e cores personalizadas</string>
+    <string name="backup_cat_toolbar_title">Barra de Ferramentas e Atalhos</string>
+    <string name="backup_cat_toolbar_desc">Ordem das teclas da barra, teclas personalizadas, menus de acesso e pop-ups</string>
+    <string name="backup_cat_layout_title">Layout e Teclado Flutuante</string>
+    <string name="backup_cat_layout_desc">Escala e posição do modo flutuante, modo de uma mão, teclado dividido e alturas</string>
+    <string name="backup_cat_typing_title">Digitação, Gestos e Preferências</string>
+    <string name="backup_cat_typing_desc">Vibração tátil, sons, digitação por gestos, autocorreção e área de transferência</string>
+    <string name="backup_cat_dictionaries_title">Dicionários do Utilizador e Layouts</string>
+    <string name="backup_cat_dictionaries_desc">Banco de palavras aprendidas, dicionário pessoal e ficheiros de layouts</string>
+    <string name="tab_export_customization">Exportar e Partilhar (.fsk)</string>
+    <string name="tab_restore_customization">Restaurar (.fsk / .zip)</string>
+    <string name="export_categories_prompt">Selecione quais categorias de personalização deseja incluir no ficheiro .fsk:</string>
+    <string name="restore_categories_prompt">Selecione quais categorias deseja restaurar no FrostKeys:</string>
+    <string name="button_select_fsk_file">Selecionar ficheiro .fsk ou .zip</string>
+    <string name="button_choose_another_file">Escolher outro ficheiro</string>
+    <string name="button_try_again">Tentar novamente</string>
+    <string name="button_share_friend">Partilhar com Amigo</string>
+    <string name="button_save_fsk">Guardar Ficheiro .fsk</string>
+    <string name="button_restore_selected">Restaurar Selecionados</string>
+    <string name="backup_invalid_format">Ficheiro de personalização do FrostKeys inválido ou não reconhecido.</string>
+    <string name="backup_select_at_least_one">Por favor, selecione pelo menos uma categoria.</string>
+    <string name="share_backup_subject">A minha Personalização do FrostKeys</string>
+    <string name="share_backup_text">Aqui está a minha personalização do FrostKeys (.fsk)! Abra nas Definições do FrostKeys para importar o tema e as configurações.</string>
+    <string name="share_backup_title">Partilhar Personalização do FrostKeys (.fsk)</string>
+    <string name="deselect_all">Desmarcar tudo</string>
+    <string name="dialog_cancel">Cancelar</string>
 </resources>
