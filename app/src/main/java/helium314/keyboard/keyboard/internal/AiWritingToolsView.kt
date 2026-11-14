@@ -954,6 +954,18 @@ class AiWritingToolsView @JvmOverloads constructor(
         copyButton.isEnabled = false
     }
 
+    /**
+     * Seleciona a ferramenta [toolName] sem disparar requisição de rede.
+     * Usado pelo fluxo de tradução offline: o painel é aberto já com a
+     * ferramenta escolhida e o resultado vem do engine local, não da nuvem.
+     */
+    fun selectTool(toolName: String) {
+        if (selectedTool == toolName) return
+        selectedTool = toolName
+        selectedToolState.value = toolName
+        viewPager.adapter?.notifyDataSetChanged()
+    }
+
     fun onClose() {
         inputConnection = null
         isGenerating = false

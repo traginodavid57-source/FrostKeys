@@ -1,0 +1,7 @@
+{
+  global:
+    Java_helium314_keyboard_latin_translation_BergamotBridge_*;
+    JNI_OnLoad;
+  local:
+    *;
+};

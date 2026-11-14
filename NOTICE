@@ -1,0 +1,86 @@
+NOTICE — FrostKeys
+==================
+
+This application bundles native code derived from the following upstream
+projects. No source file from these projects was modified; they were compiled
+unmodified as vendored, plus one original file (bridge.cpp) authored for
+FrostKeys. Modifications, if any, are listed per component in
+native/bergamot/THIRD_PARTY_NOTICES.md.
+
+Apache License, Version 2.0
+---------------------------
+  ssplit-cpp                     a311f98  University of Edinburgh
+  sentencepiece                  ae41b77  Google, Inc.
+  ruy                             2d950b3  Google, Inc.
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use these files except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+
+Mozilla Public License, Version 2.0
+-----------------------------------
+  bergamot-translator            9271618  Mozilla Foundation
+  Translation model weights (Mozilla en->pt tiny, release 0.3.3)
+
+  See LICENSE-MPL-2.0 in the repository root. The complete corresponding
+  source code of the MPL-covered files is provided in native/bergamot/.
+
+MIT License
+-----------
+  marian-dev                     2781d73  Marcin Junczys-Dowmunt,
+                                          University of Edinburgh,
+                                          Adam Mickiewicz University
+  intgemm                        f740151  Facebook, Inc.
+  yaml-cpp                                Jesse Beder
+  phf                                     William Ahern
+  mio                                     Alexander Makarov
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the
+  "Software"), to deal in the Software without restriction, including
+  without limitation the rights to use, copy, modify, merge, publish,
+  distribute, sublicense, and/or sell copies of the Software, and to
+  permit persons to whom the Software is furnished to do so, subject to
+  the following conditions:
+
+  The above copyright notice and this permission notice shall be included
+  in all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+  OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+  MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+  IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+  CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+  TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+  SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+BSD 2-Clause License
+--------------------
+  cpuinfo                        5916273  Google LLC, Facebook Inc.,
+                                          Georgia Institute of Technology
+  simd_utils                     d0793d8
+
+  See LICENSE-BSD-2-Clause in the repository root.
+
+zlib License
+------------
+  zlib
+
+  See LICENSE-zlib in the repository root.
+
+Translation model weights
+-------------------------
+The en->pt model files downloaded on demand are distributed by Mozilla
+under the Mozilla Public License, Version 2.0, per the mozilla/translations
+repository README and Mozilla's clarification in
+https://github.com/mozilla/translations/issues/1434 . They are fetched from
+https://storage.googleapis.com/bergamot-models-sandbox/0.3.3/enpt/ and are
+not redistributed inside this application's APK.

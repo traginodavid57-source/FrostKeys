@@ -34,3 +34,5 @@ tools/*.txt
 /*.py
 pr2_body.txt
 VOICE_INPUT_RESEARCH.md
+
+!native/bergamot/build.sh

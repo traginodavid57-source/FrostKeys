@@ -1,0 +1,73 @@
+# Third-party notices — native translation engine
+
+All components below are compiled **unmodified** from the vendored sources
+pinned at the listed commits. No upstream file was patched. The only
+FrostKeys-authored file is `bridge.cpp`, which is distributed under the
+GPL-3.0 license of this project (a "Larger Work" under MPL-2.0 §3.2; each
+MPL-covered file remains under MPL-2.0).
+
+## Reproducing the build
+
+```
+git clone --recursive https://github.com/browsermt/bergamot-translator.git
+git -C bergamot-translator checkout 9271618
+```
+
+Commits must resolve to:
+
+| Path | Commit | License |
+|---|---|---|
+| `bergamot-translator` | `9271618` | MPL-2.0 |
+| `3rd_party/marian-dev` | `2781d73` | MIT |
+| `3rd_party/ssplit-cpp` | `a311f98` | Apache-2.0 (code) |
+| `3rd_party/marian-dev/src/3rd_party/sentencepiece` | `ae41b77` | Apache-2.0 |
+| `3rd_party/marian-dev/src/3rd_party/ruy` | `2d950b3` | Apache-2.0 |
+| `3rd_party/marian-dev/src/3rd_party/ruy/third_party/cpuinfo` | `5916273` | BSD-2-Clause |
+| `3rd_party/marian-dev/src/3rd_party/intgemm` | `f740151` | MIT (not linked on arm64; Ruy is the backend) |
+| `3rd_party/marian-dev/src/3rd_party/simd_utils` | `d0793d8` | BSD-2-Clause |
+| `3rd_party/marian-dev/src/3rd_party/yaml-cpp` | vendored | MIT |
+| `3rd_party/marian-dev/src/3rd_party/mio` | vendored | MIT |
+| `3rd_party/marian-dev/src/3rd_party/phf` | vendored | MIT (William Ahern) |
+| `3rd_party/marian-dev/src/3rd_party/zlib` | vendored | zlib |
+
+## Components deliberately excluded
+
+| Component | Reason |
+|---|---|
+| `ssplit-cpp/nonbreaking_prefixes/` | Licensed LGPL-2.1 (copied from mosesdecoder). These are runtime data files, not compiled in. The splitter only loads them when a non-empty prefix file path is passed (`ssplit.cpp:56-58`); this integration passes an empty path, so they are neither used nor redistributed. No LGPL obligation arises. |
+| `intgemm` | The scalar/x86 kernels are not the ARM path; Ruy provides the ARM backend. |
+| `pathie-cpp`'s iconv path | Not excluded — `pathie-cpp` **is** built (`marian-dev/src/CMakeLists.txt` pulls it in via `$<TARGET_OBJECTS:pathie-cpp>`, and `common/filesystem.h` uses `Pathie::Path`). Only its `iconv()` calls are disabled; see "Local build modifications" below. |
+| PCRE2 shared library | PCRE2 10.39 is built separately as a **static** archive and linked in, so `libpcre2-8.so` is not a dynamic dependency. |
+
+## Local build modifications
+
+Applied by `build.sh`; no other upstream file is touched.
+
+| Where | Change | Why |
+|---|---|---|
+| `sentencepiece/src/trainer_interface.cc:211` | `constexpr unicode_script::ScriptType kAnyType` → `const` | Clang ≥ 19 rejects the `-1` narrowing inside a `constexpr` initializer as a hard error with no diagnostic flag. `kAnyType` is only read at run time in that function, so `const` is behaviourally identical. |
+| (compile definition) `PATHIE_ASSUME_UTF8_ON_UNIX` + `-ffunction-sections` + `-Wl,--gc-sections` | Android filenames are UTF-8 by contract, so `Pathie::utf8_to_filename`/`filename_to_utf8` become identity and their `iconv()` call sites disappear at link time. | `pathie.cpp` includes `<iconv.h>` and calls `iconv_open`/`iconv`/`iconv_close`. Bionic only exports those from **API 28**, above `minSdk 24`, and Termux resolves them from its own `libiconv.so` — neither may appear in an APK. Verified: `nm -D --undefined-only` reports **0** iconv symbols. |
+| (CMake flags) `BUILD_ARCH=armv8-a`, `CMAKE_POLICY_VERSION_MINIMUM=3.5` | Force a clean armv8-a config and let CMake 4.5 accept the older subprojects. | marian's `FindSSE` false-positives on aarch64 and injects `-msse2`; PCRE2's external project does not inherit the policy flag. |
+| (runtime YAML, `engine.cpp`) `mini-batch-words: 2048` | Required, not optional. | `BatchingPool` calls `ABORT_IF(bucket_.size() - 1 > miniBatchWords_)`; with `max-length-break: 128` and the default `max-length-factor: 3.0` the bucket is 385 entries while `mini-batch-words` defaults to 0, which aborts the process. |
+
+## Translation model weights
+
+Fetched on demand, not bundled:
+
+```
+https://storage.googleapis.com/bergamot-models-sandbox/0.3.3/enpt/model.enpt.intgemm.alphas.bin
+https://storage.googleapis.com/bergamot-models-sandbox/0.3.3/enpt/lex.50.50.enpt.s2t.bin
+https://storage.googleapis.com/bergamot-models-sandbox/0.3.3/enpt/vocab.enpt.spm
+```
+
+| File | Size | SHA-256 |
+|---|---|---|
+| `model.enpt.intgemm.alphas.bin` | 17140899 | `8fb05a27509bea3f67d2f59506485584d5cdbdcafa82b251576c27e91bd7011e` |
+| `lex.50.50.enpt.s2t.bin` | 4345620 | `dd0e64865277f0a1cf15a26a5b50e9e0570235afd8dab7c5e0249ad7057531d6` |
+| `vocab.enpt.spm` | 817234 | `2326a27577b5ffa0b822c55fe850986961728097521de35fcc186f7d6dce72d4` |
+
+Hashes verified against the official
+`https://storage.googleapis.com/bergamot-models-sandbox/0.3.3/registry.json`
+and by computing SHA-256 over the downloaded bytes.
+
+License: MPL-2.0 — see the `NOTICE` file in the repository root.

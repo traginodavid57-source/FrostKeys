@@ -1197,8 +1197,13 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
 
     @Override
     public void setAiToolsKeyboard() {
+        setAiToolsKeyboard(null);
+    }
+
+    @Override
+    public void setAiToolsKeyboard(String selectedTool) {
         if (DEBUG_ACTION) {
-            Log.d(TAG, "setAiToolsKeyboard");
+            Log.d(TAG, "setAiToolsKeyboard selectedTool=" + selectedTool);
         }
         transitionToPanel(mAiWritingToolsView, new Runnable() {
             @Override
@@ -1214,6 +1219,9 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                             android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
                     mAiWritingToolsView.setLayoutParams(lp);
                     mAiWritingToolsView.onOpen(mLatinIME.getCurrentInputConnection());
+                    if (selectedTool != null) {
+                        mAiWritingToolsView.selectTool(selectedTool);
+                    }
                     mAiWritingToolsView.setVisibility(View.VISIBLE);
                 }
                 mStripContainer.setVisibility(View.GONE);
@@ -1381,6 +1389,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         EMOJI(KeyboardId.ELEMENT_EMOJI_RECENTS),
         CLIPBOARD(KeyboardId.ELEMENT_CLIPBOARD),
         AI_TOOLS(KeyboardId.ELEMENT_AI_TOOLS),
+        TRANSLATE(KeyboardId.ELEMENT_AI_TOOLS),
         ACCESS_POINT(-1),
         KLIPY(-1),
         OTHER(-1);
@@ -1435,6 +1444,8 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                 setClipboardKeyboard();
             } else if (toggleState == KeyboardSwitchState.AI_TOOLS) {
                 setAiToolsKeyboard();
+            } else if (toggleState == KeyboardSwitchState.TRANSLATE) {
+                setAiToolsKeyboard("Translate");
             } else if (toggleState == KeyboardSwitchState.KLIPY) {
                 setKlipyKeyboard();
             } else if (toggleState == KeyboardSwitchState.ACCESS_POINT) {

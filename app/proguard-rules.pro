@@ -3,6 +3,9 @@
     native <methods>;
 }
 
+# JNI symbols are resolved by name from libbergamot_bridge.so
+-keep class helium314.keyboard.latin.translation.BergamotBridge { *; }
+
 # Keep classes that are used as a parameter type of methods that are also marked as keep
 # to preserve changing those methods' signature.
 -keep class helium314.keyboard.latin.dictionary.Dictionary
