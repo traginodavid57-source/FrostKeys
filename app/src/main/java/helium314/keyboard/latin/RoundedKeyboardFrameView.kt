@@ -118,15 +118,6 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
         var leftInset = insets.systemWindowInsetLeft
         var rightInset = insets.systemWindowInsetRight
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val cutout = insets.displayCutout
-            if (cutout != null) {
-                val safe = cutout.getSafeInsets()
-                leftInset = Math.max(leftInset, safe.left)
-                rightInset = Math.max(rightInset, safe.right)
-            }
-        }
-
         if (paddingLeft != leftInset || paddingRight != rightInset) {
             setPadding(leftInset, paddingTop, rightInset, paddingBottom)
         }
