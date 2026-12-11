@@ -52,6 +52,7 @@ class KeyboardState(private val switchActions: SwitchActions) {
 
         fun setOneHandedModeEnabled(enabled: Boolean)
         fun switchOneHandedMode()
+        fun toggleFloatingMode()
 
         companion object {
             const val DEBUG_ACTION = false
@@ -415,6 +416,13 @@ class KeyboardState(private val switchActions: SwitchActions) {
         switchActions.switchOneHandedMode()
     }
 
+    private fun toggleFloatingMode() {
+        if (DebugFlags.DEBUG_ENABLED) {
+            Log.d(TAG, "toggleFloatingMode")
+        }
+        switchActions.toggleFloatingMode()
+    }
+
     fun onPressKey(code: Int, isSinglePointer: Boolean, autoCapsFlags: Int, recapitalizeMode: RecapitalizeMode?) {
         if (DEBUG_EVENT) {
             Log.d(TAG, ("onPressKey: code=${Constants.printableCode(code)} single=$isSinglePointer ${stateToString(autoCapsFlags, recapitalizeMode)}"))
@@ -713,6 +721,7 @@ class KeyboardState(private val switchActions: SwitchActions) {
             KeyCode.SYMBOL -> setSymbolsKeyboard()
             KeyCode.TOGGLE_ONE_HANDED_MODE -> setOneHandedModeEnabled(!Settings.getValues().mOneHandedModeEnabled)
             KeyCode.SWITCH_ONE_HANDED_MODE -> switchOneHandedMode()
+            KeyCode.TOGGLE_FLOATING_MODE -> toggleFloatingMode()
         }
     }
 

@@ -159,6 +159,7 @@ class KeyboardIconsSet private constructor() {
                     ToolbarKey.GIFS -> R.drawable.ic_klipy_gifs
                     ToolbarKey.STICKERS -> R.drawable.ic_klipy_stickers
                     ToolbarKey.RESIZE -> R.drawable.ic_resize_vertical_rounded
+                    ToolbarKey.FLOATING -> R.drawable.sym_keyboard_start_floating_holo
                 })
             }
         } }
@@ -225,6 +226,7 @@ class KeyboardIconsSet private constructor() {
                     ToolbarKey.GIFS -> R.drawable.ic_klipy_gifs
                     ToolbarKey.STICKERS -> R.drawable.ic_klipy_stickers
                     ToolbarKey.RESIZE -> R.drawable.ic_resize_vertical_rounded
+                    ToolbarKey.FLOATING -> R.drawable.sym_keyboard_start_floating_lxx
                 })
             }
         } }
@@ -291,6 +293,7 @@ class KeyboardIconsSet private constructor() {
                     ToolbarKey.GIFS -> R.drawable.ic_klipy_gifs
                     ToolbarKey.STICKERS -> R.drawable.ic_klipy_stickers
                     ToolbarKey.RESIZE -> R.drawable.ic_resize_vertical_rounded
+                    ToolbarKey.FLOATING -> R.drawable.ic_keyboard_floating_rounded
                 })
             }
         } }

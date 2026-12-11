@@ -1900,6 +1900,9 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         if (mMainKeyboardFrame instanceof ViewGroup) {
             ((ViewGroup) mMainKeyboardFrame).setLayoutTransition(null);
         }
+        if (mMainKeyboardFrame != null && mLatinIME != null) {
+            FloatingKeyboardManager.Companion.setupFloatingControlBar(mLatinIME, mMainKeyboardFrame);
+        }
         if (mCurrentInputView != null) {
             mCurrentInputView.setLayoutTransition(null);
         }

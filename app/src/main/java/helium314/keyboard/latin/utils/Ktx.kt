@@ -22,6 +22,7 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.text.withLink
 import androidx.core.util.TypedValueCompat
+import helium314.keyboard.latin.FloatingKeyboardManager
 
 // generic extension functions
 
@@ -122,6 +123,10 @@ fun Context.getDisplayContext(): Context {
 
 /** Override layout parameters to expand SoftInputWindow to the entire screen, See setInputView and SoftInputWindow.updateWidthHeight */
 fun InputMethodService.updateSoftInputWindowLayoutParameters(inputView: View?, forceWrapContent: Boolean = true) {
+    if (FloatingKeyboardManager.isFloatingModeEnabled(this)) {
+        FloatingKeyboardManager.applyFloatingWindowLayout(this, inputView)
+        return
+    }
     val window = window.window ?: return
     val windowHeight = if (forceWrapContent)
         ViewGroup.LayoutParams.WRAP_CONTENT

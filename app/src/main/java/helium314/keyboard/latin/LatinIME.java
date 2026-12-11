@@ -1153,6 +1153,7 @@ public class LatinIME extends InputMethodService implements
         }
         super.setInputView(view);
         mInputView = view;
+        FloatingKeyboardManager.Companion.applyFloatingWindowLayout(this, view);
         mInsetsUpdater = ViewOutlineProviderUtilsKt.setInsetsOutlineProvider(view);
         FrostedGlassHelper.configureFrostedGlass(this, view, FrostedGlassHelper.isFrostedTheme(this));
         updateSuggestionStripView(view);
@@ -1305,6 +1306,7 @@ public class LatinIME extends InputMethodService implements
         switcher.updateKeyboardTheme(mDisplayContext);
         MainKeyboardView mainKeyboardView = switcher.getMainKeyboardView();
         currentSettingsValues = mSettings.getCurrent(); // settingsValues may have been reloaded
+        FloatingKeyboardManager.Companion.applyFloatingWindowLayout(this, mInputView);
 
         if (editorInfo == null) {
             Log.e(TAG, "Null EditorInfo in onStartInputView()");
@@ -1665,6 +1667,14 @@ public class LatinIME extends InputMethodService implements
         super.onComputeInsets(outInsets);
         if (mInputView == null) return;
 
+        if (FloatingKeyboardManager.Companion.isFloatingModeEnabled(this)) {
+            outInsets.contentTopInsets = mInputView.getHeight();
+            outInsets.visibleTopInsets = mInputView.getHeight();
+            outInsets.touchableInsets = InputMethodService.Insets.TOUCHABLE_INSETS_FRAME;
+            if (mInsetsUpdater != null) mInsetsUpdater.setInsets(outInsets);
+            return;
+        }
+
         View visibleKeyboardView = mKeyboardSwitcher.getWrapperView();
         if (visibleKeyboardView == null || visibleKeyboardView.getVisibility() != View.VISIBLE) {
             if (mKeyboardSwitcher.getEmojiPalettesView() != null && mKeyboardSwitcher.getEmojiPalettesView().getVisibility() == View.VISIBLE) {
@@ -1883,6 +1893,10 @@ public class LatinIME extends InputMethodService implements
         }
         if (KeyCode.VOICE_INPUT == event.getKeyCode()) {
             mRichImm.switchToShortcutIme(this);
+        }
+        if (event.getKeyCode() == KeyCode.TOGGLE_FLOATING_MODE) {
+            KeyboardSwitcher.getInstance().toggleFloatingMode();
+            return;
         }
         if (event.getKeyCode() == KeyCode.AI_TOOLS || event.getKeyCode() == -214) {
             KeyboardSwitcher.getInstance().onToggleKeyboard(KeyboardSwitcher.KeyboardSwitchState.AI_TOOLS);
