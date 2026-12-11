@@ -154,6 +154,10 @@ fun InputMethodService.updateSoftInputWindowLayoutParameters(inputView: View?, f
         params.width = WindowManager.LayoutParams.MATCH_PARENT
         changed = true
     }
+    if (params.height != WindowManager.LayoutParams.WRAP_CONTENT) {
+        params.height = WindowManager.LayoutParams.WRAP_CONTENT
+        changed = true
+    }
     if (params.gravity != Gravity.BOTTOM) {
         params.gravity = Gravity.BOTTOM
         changed = true

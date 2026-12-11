@@ -1157,18 +1157,6 @@ public class LatinIME extends InputMethodService implements
         }
         super.setInputView(view);
         mInputView = view;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            final Window window = getWindow() == null ? null : getWindow().getWindow();
-            if (window != null) {
-                final WindowManager.LayoutParams params = window.getAttributes();
-                if (params != null && params.layoutInDisplayCutoutMode
-                        != WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS) {
-                    params.layoutInDisplayCutoutMode =
-                            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-                    window.setAttributes(params);
-                }
-            }
-        }
         FloatingKeyboardManager.Companion.applyFloatingWindowLayout(this, view);
         mInsetsUpdater = ViewOutlineProviderUtilsKt.setInsetsOutlineProvider(view);
         FrostedGlassHelper.configureFrostedGlass(this, view, FrostedGlassHelper.isFrostedTheme(this));
