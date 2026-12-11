@@ -47,9 +47,15 @@ class KeyboardWrapperView @JvmOverloads constructor(
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
         val isFloating = FloatingKeyboardManager.isFloatingModeEnabled(context)
         val bottomInset = if (isFloating) 0 else insets.systemWindowInsetBottom
-        // Apply the navigation bar inset as bottom padding on this wrapper,
-        // so ALL child panels are pushed above the nav bar uniformly.
-        setPadding(paddingLeft, paddingTop, paddingRight, bottomInset)
+        if (paddingBottom != bottomInset) {
+            setPadding(paddingLeft, paddingTop, paddingRight, bottomInset)
+        }
+
+        val frame = getParentFrame()
+        if (frame != null) {
+            frame.updateHorizontalPadding(insets, isFloating)
+        }
+
         // Consume the bottom inset so children don't also try to apply it
         return insets.replaceSystemWindowInsets(
             insets.systemWindowInsetLeft,
@@ -57,6 +63,15 @@ class KeyboardWrapperView @JvmOverloads constructor(
             insets.systemWindowInsetRight,
             0
         )
+    }
+
+    private fun getParentFrame(): RoundedKeyboardFrameView? {
+        var parent = getParent()
+        while (parent != null) {
+            if (parent is RoundedKeyboardFrameView) return parent
+            parent = if (parent is View) parent.getParent() else null
+        }
+        return null
     }
 
     var oneHandedModeEnabled = false

@@ -12,6 +12,7 @@ import android.os.Build
 import android.util.AttributeSet
 import android.view.View
 import android.view.ViewOutlineProvider
+import android.view.WindowInsets
 import android.widget.LinearLayout
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
@@ -99,11 +100,36 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        // Rebuild outline as soon as the IME view gets its real size.
-        lastWidth = -1
-        lastHeight = -1
+        if (w == lastWidth && h == lastHeight) return
+        lastWidth = w
+        lastHeight = h
+        lastRadiusPx = -1f
         invalidateOutline()
-        postInvalidateOnAnimation()
+    }
+
+    fun updateHorizontalPadding(insets: WindowInsets, isFloating: Boolean) {
+        if (isFloating) {
+            if (paddingLeft != 0 || paddingRight != 0) {
+                setPadding(0, paddingTop, 0, paddingBottom)
+            }
+            return
+        }
+
+        var leftInset = insets.systemWindowInsetLeft
+        var rightInset = insets.systemWindowInsetRight
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val cutout = insets.displayCutout
+            if (cutout != null) {
+                val safe = cutout.safeInsets
+                leftInset = maxOf(leftInset, safe.left)
+                rightInset = maxOf(rightInset, safe.right)
+            }
+        }
+
+        if (paddingLeft != leftInset || paddingRight != rightInset) {
+            setPadding(leftInset, paddingTop, rightInset, paddingBottom)
+        }
     }
 
     override fun draw(canvas: Canvas) {

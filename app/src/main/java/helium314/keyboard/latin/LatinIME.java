@@ -196,6 +196,10 @@ public class LatinIME extends InputMethodService implements
     private InsetsOutlineProvider mInsetsUpdater;
     private SuggestionStripView mSuggestionStripView;
 
+    private int mLastContentTopInsets = -1;
+    private int mLastVisibleTopInsets = -1;
+    private int mLastTouchableInsets = -1;
+
     private RichInputMethodManager mRichImm;
     final KeyboardSwitcher mKeyboardSwitcher;
     private final SubtypeState mSubtypeState = new SubtypeState((InputMethodSubtype subtype) -> {
@@ -1153,6 +1157,18 @@ public class LatinIME extends InputMethodService implements
         }
         super.setInputView(view);
         mInputView = view;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            final Window window = getWindow() == null ? null : getWindow().getWindow();
+            if (window != null) {
+                final WindowManager.LayoutParams params = window.getAttributes();
+                if (params != null && params.layoutInDisplayCutoutMode
+                        != WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS) {
+                    params.layoutInDisplayCutoutMode =
+                            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+                    window.setAttributes(params);
+                }
+            }
+        }
         FloatingKeyboardManager.Companion.applyFloatingWindowLayout(this, view);
         mInsetsUpdater = ViewOutlineProviderUtilsKt.setInsetsOutlineProvider(view);
         FrostedGlassHelper.configureFrostedGlass(this, view, FrostedGlassHelper.isFrostedTheme(this));
@@ -1671,7 +1687,7 @@ public class LatinIME extends InputMethodService implements
             outInsets.contentTopInsets = mInputView.getHeight();
             outInsets.visibleTopInsets = mInputView.getHeight();
             outInsets.touchableInsets = InputMethodService.Insets.TOUCHABLE_INSETS_FRAME;
-            if (mInsetsUpdater != null) mInsetsUpdater.setInsets(outInsets);
+            maybeUpdateInsetsUpdater(outInsets);
             return;
         }
 
@@ -1711,11 +1727,24 @@ public class LatinIME extends InputMethodService implements
             outInsets.touchableInsets = InputMethodService.Insets.TOUCHABLE_INSETS_CONTENT;
         }
 
-        if (mInsetsUpdater != null) mInsetsUpdater.setInsets(outInsets);
+        maybeUpdateInsetsUpdater(outInsets);
 
         if (keyboardHeight > 0) {
             mLastKeyboardHeight = keyboardHeight + stripHeight + persistentEmojiRowHeight;
         }
+    }
+
+    private void maybeUpdateInsetsUpdater(final InputMethodService.Insets insets) {
+        if (mInsetsUpdater == null) return;
+        if (mLastContentTopInsets == insets.contentTopInsets
+                && mLastVisibleTopInsets == insets.visibleTopInsets
+                && mLastTouchableInsets == insets.touchableInsets) {
+            return;
+        }
+        mLastContentTopInsets = insets.contentTopInsets;
+        mLastVisibleTopInsets = insets.visibleTopInsets;
+        mLastTouchableInsets = insets.touchableInsets;
+        mInsetsUpdater.setInsets(insets);
     }
 
     public void startShowingInputView(final boolean needsToLoadKeyboard) {

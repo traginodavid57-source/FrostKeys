@@ -130,9 +130,6 @@ class FloatingKeyboardManager {
             val screenH = metrics.heightPixels
 
             if (floating) {
-                window.setGravity(Gravity.TOP or Gravity.START)
-                lp.gravity = Gravity.TOP or Gravity.START
-
                 val kbWidth = getFloatingKeyboardWidth(service, ResourceUtils.getDefaultKeyboardWidth(service))
 
                 val estimatedHeight = mainFrame?.height?.takeIf { it > 0 }
@@ -142,12 +139,31 @@ class FloatingKeyboardManager {
                 val pos = IntArray(2)
                 getFloatingPosition(service, pos, screenW, screenH, kbWidth, estimatedHeight)
 
-                lp.x = pos[0]
-                lp.y = pos[1]
-                lp.width = kbWidth
-                lp.height = ViewGroup.LayoutParams.WRAP_CONTENT
-                window.attributes = lp
-                inputView?.requestLayout()
+                var changed = false
+                if (lp.gravity != (Gravity.TOP or Gravity.START)) {
+                    lp.gravity = Gravity.TOP or Gravity.START
+                    changed = true
+                }
+                if (lp.x != pos[0]) {
+                    lp.x = pos[0]
+                    changed = true
+                }
+                if (lp.y != pos[1]) {
+                    lp.y = pos[1]
+                    changed = true
+                }
+                if (lp.width != kbWidth) {
+                    lp.width = kbWidth
+                    changed = true
+                }
+                if (lp.height != ViewGroup.LayoutParams.WRAP_CONTENT) {
+                    lp.height = ViewGroup.LayoutParams.WRAP_CONTENT
+                    changed = true
+                }
+                if (changed) {
+                    window.attributes = lp
+                    inputView?.requestLayout()
+                }
 
                 // Ensure position is adjusted once the view is measured and real height is known
                 mainFrame?.post {
@@ -172,13 +188,30 @@ class FloatingKeyboardManager {
                     }
                 }
             } else {
-                window.setGravity(Gravity.BOTTOM)
-                lp.gravity = Gravity.BOTTOM
-                lp.x = 0
-                lp.y = 0
-                lp.width = WindowManager.LayoutParams.MATCH_PARENT
-                lp.height = WindowManager.LayoutParams.WRAP_CONTENT
-                window.attributes = lp
+                var changed = false
+                if (lp.gravity != Gravity.BOTTOM) {
+                    lp.gravity = Gravity.BOTTOM
+                    changed = true
+                }
+                if (lp.x != 0) {
+                    lp.x = 0
+                    changed = true
+                }
+                if (lp.y != 0) {
+                    lp.y = 0
+                    changed = true
+                }
+                if (lp.width != WindowManager.LayoutParams.MATCH_PARENT) {
+                    lp.width = WindowManager.LayoutParams.MATCH_PARENT
+                    changed = true
+                }
+                if (lp.height != WindowManager.LayoutParams.WRAP_CONTENT) {
+                    lp.height = WindowManager.LayoutParams.WRAP_CONTENT
+                    changed = true
+                }
+                if (changed) {
+                    window.attributes = lp
+                }
             }
         }
 

@@ -147,6 +147,36 @@ fun InputMethodService.updateSoftInputWindowLayoutParameters(inputView: View?, f
     ViewLayoutUtils.updateLayoutHeightOf(inputArea, layoutHeight)
     ViewLayoutUtils.updateLayoutGravityOf(inputArea, Gravity.BOTTOM)
     ViewLayoutUtils.updateLayoutHeightOf(inputView, layoutHeight)
+
+    val params = window.attributes
+    var changed = false
+    if (params.width != WindowManager.LayoutParams.MATCH_PARENT) {
+        params.width = WindowManager.LayoutParams.MATCH_PARENT
+        changed = true
+    }
+    if (params.gravity != Gravity.BOTTOM) {
+        params.gravity = Gravity.BOTTOM
+        changed = true
+    }
+    if (params.x != 0) {
+        params.x = 0
+        changed = true
+    }
+    if (params.y != 0) {
+        params.y = 0
+        changed = true
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val cutoutMode = params.layoutInDisplayCutoutMode
+        val desiredMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        if (cutoutMode != desiredMode) {
+            params.layoutInDisplayCutoutMode = desiredMode
+            changed = true
+        }
+    }
+    if (changed) {
+        window.attributes = params
+    }
 }
 
 @Composable
