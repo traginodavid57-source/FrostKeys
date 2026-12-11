@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
+import android.view.Choreographer
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -197,26 +198,37 @@ class FloatingKeyboardManager {
             var startWindowX = 0
             var startWindowY = 0
             var isDragging = false
+
+            var pendingX = 0
+            var pendingY = 0
+            var frameScheduled = false
+            var cachedScreenW = 0
+            var cachedScreenH = 0
+            var cachedKbW = 0
+            var cachedKbH = 0
+            var cachedMinX = 0
+            var cachedMaxX = 0
+            var cachedMinY = 0
+            var cachedMaxY = 0
+
+            val frameCallback = object : Choreographer.FrameCallback {
+                override fun doFrame(frameTimeNanos: Long) {
+                    frameScheduled = false
+                    service.window?.window?.let { window ->
+                        window.attributes?.let { lp ->
+                            lp.x = pendingX
+                            lp.y = pendingY
+                            window.attributes = lp
+                        }
+                    }
+                }
+            }
+
             dragContainer?.setOnTouchListener { v, event ->
                 val window = service.window?.window ?: return@setOnTouchListener false
-                val lp = window.attributes ?: return@setOnTouchListener false
-                val metrics = service.resources.displayMetrics
-                val screenW = metrics.widthPixels
-                val screenH = metrics.heightPixels
-                val kbW = lp.width
-                val kbH = mainKeyboardFrame.height.takeIf { it > 0 } ?: (screenH * 0.35f).toInt()
-
-                val sideMargin = dpToPx(service, MIN_SIDE_MARGIN_DP)
-                val topMargin = dpToPx(service, MIN_TOP_MARGIN_DP)
-                val bottomMargin = dpToPx(service, MIN_BOTTOM_MARGIN_DP)
-
-                val minX = sideMargin
-                val maxX = max(minX, screenW - kbW - sideMargin)
-                val minY = topMargin
-                val maxY = max(minY, screenH - kbH - bottomMargin)
-
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
+                        val lp = window.attributes ?: return@setOnTouchListener false
                         v.parent?.requestDisallowInterceptTouchEvent(true)
                         mainKeyboardFrame.parent?.requestDisallowInterceptTouchEvent(true)
 
@@ -242,6 +254,21 @@ class FloatingKeyboardManager {
                         startWindowY = lp.y
                         isDragging = true
 
+                        val metrics = service.resources.displayMetrics
+                        cachedScreenW = metrics.widthPixels
+                        cachedScreenH = metrics.heightPixels
+                        cachedKbW = lp.width
+                        cachedKbH = mainKeyboardFrame.height.takeIf { it > 0 } ?: (cachedScreenH * 0.35f).toInt()
+
+                        val sideMargin = dpToPx(service, MIN_SIDE_MARGIN_DP)
+                        val topMargin = dpToPx(service, MIN_TOP_MARGIN_DP)
+                        val bottomMargin = dpToPx(service, MIN_BOTTOM_MARGIN_DP)
+
+                        cachedMinX = sideMargin
+                        cachedMaxX = max(sideMargin, cachedScreenW - cachedKbW - sideMargin)
+                        cachedMinY = topMargin
+                        cachedMaxY = max(topMargin, cachedScreenH - cachedKbH - bottomMargin)
+
                         // Smooth visual feedback on touch down
                         dragHandlePill?.animate()?.scaleX(1.15f)?.scaleY(1.25f)?.alpha(0.85f)?.setDuration(120)?.start()
                         runCatching {
@@ -251,26 +278,31 @@ class FloatingKeyboardManager {
                     }
                     MotionEvent.ACTION_MOVE -> {
                         if (!isDragging) return@setOnTouchListener true
-                        v.parent?.requestDisallowInterceptTouchEvent(true)
 
-                        val dx = (event.rawX - startTouchX).toInt()
-                        val dy = (event.rawY - startTouchY).toInt()
+                        pendingX = (startWindowX + (event.rawX - startTouchX).toInt()).coerceIn(cachedMinX, cachedMaxX)
+                        pendingY = (startWindowY + (event.rawY - startTouchY).toInt()).coerceIn(cachedMinY, cachedMaxY)
 
-                        val newX = (startWindowX + dx).coerceIn(minX, maxX)
-                        val newY = (startWindowY + dy).coerceIn(minY, maxY)
-
-                        if (newX != lp.x || newY != lp.y) {
-                            lp.x = newX
-                            lp.y = newY
-                            window.attributes = lp
+                        if (!frameScheduled) {
+                            frameScheduled = true
+                            Choreographer.getInstance().postFrameCallback(frameCallback)
                         }
                         true
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        Choreographer.getInstance().removeFrameCallback(frameCallback)
+                        val lp = window.attributes
+                        if (frameScheduled && lp != null) {
+                            frameScheduled = false
+                            lp.x = pendingX.coerceIn(cachedMinX, cachedMaxX)
+                            lp.y = pendingY.coerceIn(cachedMinY, cachedMaxY)
+                            window.attributes = lp
+                        }
+                        val saveX = lp?.x ?: 0
+                        val saveY = lp?.y ?: 0
                         if (isDragging) {
                             isDragging = false
                             dragHandlePill?.animate()?.scaleX(1.0f)?.scaleY(1.0f)?.alpha(1.0f)?.setDuration(150)?.start()
-                            saveFloatingPosition(service, lp.x, lp.y)
+                            saveFloatingPosition(service, saveX, saveY)
                         }
                         true
                     }
