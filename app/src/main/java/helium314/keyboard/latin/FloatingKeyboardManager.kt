@@ -142,6 +142,7 @@ class FloatingKeyboardManager {
                 lp.width = kbWidth
                 lp.height = ViewGroup.LayoutParams.WRAP_CONTENT
                 window.attributes = lp
+                inputView?.requestLayout()
 
                 // Ensure position is adjusted once the view is measured and real height is known
                 mainFrame?.post {

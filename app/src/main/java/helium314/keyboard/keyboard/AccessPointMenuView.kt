@@ -20,6 +20,7 @@ import androidx.core.graphics.drawable.DrawableCompat
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.keyboard.KeyboardTypeface
 import helium314.keyboard.latin.AudioAndHapticFeedbackManager
+import helium314.keyboard.latin.FloatingKeyboardManager
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.Constants
@@ -83,6 +84,7 @@ class AccessPointMenuView @JvmOverloads constructor(
         val pinnedRowEnabled = Settings.getValues().mToolbarMode != ToolbarMode.HIDDEN
         val pinnedKeys = if (pinnedRowEnabled) getPinnedToolbarKeys(prefs, persistentKey).toSet() else emptySet()
         val enabledKeys = getEnabledToolbarKeys(prefs).filterNot { it == persistentKey || it in pinnedKeys }
+            .filterNot { it == ToolbarKey.RESIZE && FloatingKeyboardManager.isFloatingModeEnabled(context) }
 
         val inflater = LayoutInflater.from(context)
         for (key in enabledKeys) {

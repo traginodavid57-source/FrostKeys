@@ -494,6 +494,9 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         if (mCurrentInputView == null || mKeyboardView == null) {
             return;
         }
+        if (mLatinIME != null && FloatingKeyboardManager.Companion.isFloatingModeEnabled(mLatinIME)) {
+            return;
+        }
         mResizeModeActive = true;
         suspendResizeOverlayBlur();
         setResizeModeFrostedTint(true);
@@ -543,6 +546,11 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                 mMainKeyboardFrame.setRenderEffect(null);
             }
             mMainKeyboardFrame.invalidateOutline();
+        }
+        if (mLatinIME != null && mCurrentInputView != null
+                && FloatingKeyboardManager.Companion.isFloatingModeEnabled(mLatinIME)) {
+            FloatingKeyboardManager.Companion.applyFloatingWindowLayout(mLatinIME, mCurrentInputView);
+            mCurrentInputView.requestLayout();
         }
     }
 

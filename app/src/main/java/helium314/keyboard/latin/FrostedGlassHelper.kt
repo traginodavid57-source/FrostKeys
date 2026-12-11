@@ -10,6 +10,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.Window
 import android.view.WindowManager
+import helium314.keyboard.latin.FloatingKeyboardManager
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.settings.Defaults
@@ -387,6 +388,10 @@ object FrostedGlassHelper {
     }
 
     private fun constrainImeWindowToKeyboardBounds(service: InputMethodService, window: Window, inputView: View?) {
+        if (FloatingKeyboardManager.isFloatingModeEnabled(service)) {
+            FloatingKeyboardManager.applyFloatingWindowLayout(service, inputView)
+            return
+        }
         service.updateSoftInputWindowLayoutParameters(inputView, true)
 
         val params = window.attributes

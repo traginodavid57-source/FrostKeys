@@ -14,6 +14,7 @@ import android.view.View
 import android.view.ViewOutlineProvider
 import android.widget.LinearLayout
 import androidx.core.content.ContextCompat
+import kotlin.math.maxOf
 import androidx.core.graphics.ColorUtils
 import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.settings.Defaults
@@ -64,12 +65,17 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
                         return
                     }
                     outlineClipPath.reset()
+                    val radii = if (isFloatingMode) {
+                        floatArrayOf(radiusPx, radiusPx, radiusPx, radiusPx, radiusPx, radiusPx, radiusPx, radiusPx)
+                    } else {
+                        floatArrayOf(radiusPx, radiusPx, radiusPx, radiusPx, 0f, 0f, 0f, 0f)
+                    }
                     outlineClipPath.addRoundRect(
                         0f,
                         0f,
                         view.width.toFloat(),
                         view.height.toFloat(),
-                        floatArrayOf(radiusPx, radiusPx, radiusPx, radiusPx, 0f, 0f, 0f, 0f),
+                        radii,
                         Path.Direction.CW
                     )
                     outline.setPath(outlineClipPath)
@@ -135,10 +141,11 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
     }
 
     private fun keyboardCornerRadiusPx(): Float {
-        val radiusDp = Settings.readKeyboardCornerRadius(context.prefs()).coerceIn(
+        val baseRadiusDp = Settings.readKeyboardCornerRadius(context.prefs()).coerceIn(
                 Settings.KEYBOARD_CORNER_RADIUS_MIN_DP,
                 Settings.KEYBOARD_CORNER_RADIUS_MAX_DP
-            )
+            ).toFloat()
+        val radiusDp = if (isFloatingMode) maxOf(20f, baseRadiusDp) else baseRadiusDp
         return radiusDp * resources.displayMetrics.density
     }
 
@@ -226,9 +233,14 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
         lastRadiusPx = radiusPx
         clipRect.set(0f, 0f, width.toFloat(), height.toFloat())
         clipPath.reset()
+        val radii = if (isFloatingMode) {
+            floatArrayOf(radiusPx, radiusPx, radiusPx, radiusPx, radiusPx, radiusPx, radiusPx, radiusPx)
+        } else {
+            floatArrayOf(radiusPx, radiusPx, radiusPx, radiusPx, 0f, 0f, 0f, 0f)
+        }
         clipPath.addRoundRect(
             clipRect,
-            floatArrayOf(radiusPx, radiusPx, radiusPx, radiusPx, 0f, 0f, 0f, 0f),
+            radii,
             Path.Direction.CW
         )
     }
