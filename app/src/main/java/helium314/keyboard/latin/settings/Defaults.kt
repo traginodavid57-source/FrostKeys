@@ -132,6 +132,10 @@ object Defaults {
     @SuppressLint("RtlHardcoded")
     const val PREF_ONE_HANDED_GRAVITY = Gravity.LEFT
     const val PREF_ONE_HANDED_SCALE = 1f
+    const val PREF_FLOATING_KEYBOARD = false
+    const val PREF_FLOATING_KEYBOARD_SCALE = 1f
+    const val PREF_FLOATING_KEYBOARD_X = -1
+    const val PREF_FLOATING_KEYBOARD_Y = -1
     const val PREF_SHOW_NUMBER_ROW = false
     const val PREF_SHOW_NUMBER_ROW_IN_SYMBOLS = true
     const val PREF_LOCALIZED_NUMBER_ROW = true
@@ -176,6 +180,7 @@ object Defaults {
     const val PREF_SPACE_BAR_TEXT = "FrostKeys"
     const val PREF_TIMESTAMP_FORMAT = "yyyy-MM-dd HH:mm:ss"
     const val PREF_SEND_GIFS_AS_STICKERS = true
+    const val PREF_AI_TRANSLATE_LANGUAGE = "Portuguese (Brazil)"
     const val PREF_USE_5_WORD_SUGGESTION_CHIPS = false
     const val PREF_EMOJI_RECENT_KEYS = ""
     const val PREF_LAST_SHOWN_EMOJI_CATEGORY_PAGE_ID = 0

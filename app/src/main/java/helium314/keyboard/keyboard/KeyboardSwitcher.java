@@ -50,6 +50,7 @@ import helium314.keyboard.keyboard.internal.AiWritingToolsView;
 import helium314.keyboard.keyboard.internal.KeyboardState;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.keyboard.internal.keyboard_parser.EmojiParserKt;
+import helium314.keyboard.latin.FloatingKeyboardManager;
 import helium314.keyboard.latin.InputView;
 import helium314.keyboard.latin.KeyboardWrapperView;
 import helium314.keyboard.latin.LatinIME;
@@ -1563,6 +1564,27 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                 mCurrentOrientation == Configuration.ORIENTATION_LANDSCAPE,
                 FoldableUtils.INSTANCE.isFolded());
         setOneHandedModeEnabled(settings.getCurrent().mOneHandedModeEnabled, true);
+        reloadKeyboard();
+    }
+
+    public void toggleFloatingMode() {
+        final boolean current = Settings.readFloatingKeyboardEnabled(
+                KtxKt.prefs(mLatinIME),
+                mCurrentOrientation == Configuration.ORIENTATION_LANDSCAPE,
+                FoldableUtils.INSTANCE.isFolded());
+        setFloatingModeEnabled(!current);
+    }
+
+    public void setFloatingModeEnabled(final boolean enabled) {
+        Settings.writeFloatingKeyboardEnabled(
+                KtxKt.prefs(mLatinIME),
+                enabled,
+                mCurrentOrientation == Configuration.ORIENTATION_LANDSCAPE,
+                FoldableUtils.INSTANCE.isFolded());
+        if (mLatinIME != null) {
+            mLatinIME.loadSettings();
+            FloatingKeyboardManager.applyFloatingWindowLayout(mLatinIME, mCurrentInputView);
+        }
         reloadKeyboard();
     }
 

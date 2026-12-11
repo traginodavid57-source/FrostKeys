@@ -2109,6 +2109,13 @@ public class LatinIME extends InputMethodService implements
         mDictionaryFacilitator.removeWord(word);
     }
 
+    public void dismissEmojiKitchenSuggestion() {
+        removeExternalSuggestions();
+        if (mKeyboardSwitcher != null && mKeyboardSwitcher.getEmojiPalettesView() != null) {
+            mKeyboardSwitcher.getEmojiPalettesView().dismissEmojiKitchen();
+        }
+    }
+
     @Override
     public void removeExternalSuggestions() {
         setNeutralSuggestionStrip();

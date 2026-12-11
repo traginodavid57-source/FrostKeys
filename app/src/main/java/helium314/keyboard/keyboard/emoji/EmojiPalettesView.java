@@ -27,6 +27,7 @@ import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -107,6 +108,7 @@ public final class EmojiPalettesView extends LinearLayout
     private final EmojiLayoutParams mEmojiLayoutParams;
     private LinearLayout mTabStrip;
     private EmojiCategoryPageIndicatorView mEmojiCategoryPageIndicatorView;
+    private FrameLayout mEmojiKitchenContainer;
     private KeyboardActionListener mKeyboardActionListener = KeyboardActionListener.EMPTY_LISTENER;
     private KeyboardActionListener mMainKeyboardActionListener = KeyboardActionListener.EMPTY_LISTENER;
     private final EmojiCategory mEmojiCategory;
@@ -247,9 +249,17 @@ public final class EmojiPalettesView extends LinearLayout
         mEmojiCategoryPageIndicatorView.setVisibility(View.GONE);
         mEmojiLayoutParams.setCategoryPageIdViewProperties(mEmojiCategoryPageIndicatorView);
         mBottomRowKeyboard = findViewById(R.id.bottom_row_keyboard);
+        mEmojiKitchenContainer = findViewById(R.id.emoji_kitchen_container);
         setupInlineSearchViews();
         setCurrentCategoryId(mEmojiCategory.getCurrentCategoryId(), true);
         initialized = true;
+    }
+
+    public void dismissEmojiKitchen() {
+        if (mEmojiKitchenContainer != null) {
+            mEmojiKitchenContainer.setVisibility(View.GONE);
+            mEmojiKitchenContainer.removeAllViews();
+        }
     }
 
     private void setupInlineSearchViews() {

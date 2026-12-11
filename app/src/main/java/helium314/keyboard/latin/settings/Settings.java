@@ -38,6 +38,7 @@ import helium314.keyboard.latin.utils.FoldableUtils;
 import helium314.keyboard.latin.utils.KtxKt;
 import helium314.keyboard.latin.utils.LayoutType;
 import helium314.keyboard.latin.utils.Log;
+import helium314.keyboard.latin.utils.PreferenceUtils;
 import helium314.keyboard.latin.utils.ResourceUtils;
 import helium314.keyboard.latin.utils.RunInLocaleKt;
 import helium314.keyboard.latin.utils.StatsUtils;
@@ -171,6 +172,12 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String PREF_ONE_HANDED_MODE_PREFIX = "one_handed_mode_enabled";
     public static final String PREF_ONE_HANDED_GRAVITY_PREFIX = "one_handed_mode_gravity";
     public static final String PREF_ONE_HANDED_SCALE_PREFIX = "one_handed_mode_scale";
+    public static final String PREF_AI_TRANSLATE_LANGUAGE = "ai_translate_language";
+
+    public static final String PREF_FLOATING_KEYBOARD_ENABLED_PREFIX = "floating_keyboard_enabled";
+    public static final String PREF_FLOATING_KEYBOARD_SCALE_PREFIX = "floating_keyboard_scale";
+    public static final String PREF_FLOATING_KEYBOARD_X_PREFIX = "floating_keyboard_x";
+    public static final String PREF_FLOATING_KEYBOARD_Y_PREFIX = "floating_keyboard_y";
 
     public static final String PREF_SHOW_NUMBER_ROW = "show_number_row";
     public static final String PREF_SHOW_NUMBER_ROW_IN_SYMBOLS = "show_number_row_in_symbols";
@@ -494,6 +501,49 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
                 FoldableUtils.INSTANCE.isFolded());
         String key = SettingsKt.createPrefKeyForBooleanSettings(PREF_ONE_HANDED_GRAVITY_PREFIX, index, 3);
         mPrefs.edit().putInt(key, gravity).apply();
+    }
+
+    public static boolean readFloatingKeyboardEnabled(SharedPreferences prefs, boolean landscape, boolean folded) {
+        int index = SettingsKt.findIndexOfDefaultSetting(landscape, false, folded);
+        String key = SettingsKt.createPrefKeyForBooleanSettings(PREF_FLOATING_KEYBOARD_ENABLED_PREFIX, index, 3);
+        return PreferenceUtils.getBooleanSafe(prefs, key, Defaults.PREF_FLOATING_KEYBOARD);
+    }
+
+    public static void writeFloatingKeyboardEnabled(SharedPreferences prefs, boolean enabled, boolean landscape, boolean folded) {
+        int index = SettingsKt.findIndexOfDefaultSetting(landscape, false, folded);
+        String key = SettingsKt.createPrefKeyForBooleanSettings(PREF_FLOATING_KEYBOARD_ENABLED_PREFIX, index, 3);
+        prefs.edit().putBoolean(key, enabled).apply();
+    }
+
+    public static float readFloatingKeyboardScale(SharedPreferences prefs, boolean landscape, boolean folded) {
+        int index = SettingsKt.findIndexOfDefaultSetting(landscape, false, folded);
+        String key = SettingsKt.createPrefKeyForBooleanSettings(PREF_FLOATING_KEYBOARD_SCALE_PREFIX, index, 3);
+        return PreferenceUtils.getFloatSafe(prefs, key, Defaults.PREF_FLOATING_KEYBOARD_SCALE);
+    }
+
+    public static void writeFloatingKeyboardScale(SharedPreferences prefs, float scale, boolean landscape, boolean folded) {
+        int index = SettingsKt.findIndexOfDefaultSetting(landscape, false, folded);
+        String key = SettingsKt.createPrefKeyForBooleanSettings(PREF_FLOATING_KEYBOARD_SCALE_PREFIX, index, 3);
+        prefs.edit().putFloat(key, scale).apply();
+    }
+
+    public static int readFloatingKeyboardX(SharedPreferences prefs, boolean landscape, boolean folded) {
+        int index = SettingsKt.findIndexOfDefaultSetting(landscape, false, folded);
+        String key = SettingsKt.createPrefKeyForBooleanSettings(PREF_FLOATING_KEYBOARD_X_PREFIX, index, 3);
+        return PreferenceUtils.getIntSafe(prefs, key, Defaults.PREF_FLOATING_KEYBOARD_X);
+    }
+
+    public static int readFloatingKeyboardY(SharedPreferences prefs, boolean landscape, boolean folded) {
+        int index = SettingsKt.findIndexOfDefaultSetting(landscape, false, folded);
+        String key = SettingsKt.createPrefKeyForBooleanSettings(PREF_FLOATING_KEYBOARD_Y_PREFIX, index, 3);
+        return PreferenceUtils.getIntSafe(prefs, key, Defaults.PREF_FLOATING_KEYBOARD_Y);
+    }
+
+    public static void writeFloatingKeyboardPosition(SharedPreferences prefs, int x, int y, boolean landscape, boolean folded) {
+        int index = SettingsKt.findIndexOfDefaultSetting(landscape, false, folded);
+        String keyX = SettingsKt.createPrefKeyForBooleanSettings(PREF_FLOATING_KEYBOARD_X_PREFIX, index, 3);
+        String keyY = SettingsKt.createPrefKeyForBooleanSettings(PREF_FLOATING_KEYBOARD_Y_PREFIX, index, 3);
+        prefs.edit().putInt(keyX, x).putInt(keyY, y).apply();
     }
 
     public void writeSplitKeyboardEnabled(boolean enabled, boolean isLandscape, boolean isFolded) {

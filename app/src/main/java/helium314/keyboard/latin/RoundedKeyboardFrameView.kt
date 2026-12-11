@@ -34,6 +34,15 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
     private var lastRadiusPx = -1f
 
     private var cachedRadiusPx = -1f
+    var isFloatingMode: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                cachedRadiusPx = -1f
+                invalidateOutline()
+                postInvalidate()
+            }
+        }
     private val staticDustOverlay = StaticSparkleDustOverlay()
     private val prefListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == Settings.PREF_KEYBOARD_CORNER_RADIUS) {
