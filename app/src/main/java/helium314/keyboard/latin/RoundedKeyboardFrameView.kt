@@ -14,7 +14,6 @@ import android.view.View
 import android.view.ViewOutlineProvider
 import android.widget.LinearLayout
 import androidx.core.content.ContextCompat
-import kotlin.math.maxOf
 import androidx.core.graphics.ColorUtils
 import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.settings.Defaults
