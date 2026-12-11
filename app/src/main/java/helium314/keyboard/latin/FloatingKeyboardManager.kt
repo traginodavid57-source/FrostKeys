@@ -19,6 +19,7 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.FoldableUtils
 import helium314.keyboard.latin.utils.ResourceUtils
 import helium314.keyboard.latin.utils.prefs
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -36,6 +37,16 @@ class FloatingKeyboardManager {
         private const val MIN_BOTTOM_MARGIN_DP = 24f
 
         private var lastTapTime = 0L
+
+        // Guard against reentrant layout passes that cause the keyboard to jitter ("tremedeira").
+        // window.attributes = lp triggers a new layout, which can re-enter this method.
+        private var isApplyingLayout = false
+        private var lastScreenW = 0
+        private var lastScreenH = 0
+        private var lastKbW = 0
+
+        // Only reposition if the change is large enough to be visible; avoids micro-oscillations.
+        private const val POSITION_THRESHOLD_PX = 4
 
         private fun dpToPx(context: Context, dp: Float): Int {
             return (dp * context.resources.displayMetrics.density + 0.5f).toInt()
@@ -115,6 +126,16 @@ class FloatingKeyboardManager {
         }
 
         fun applyFloatingWindowLayout(service: InputMethodService, inputView: View?) {
+            if (isApplyingLayout) return
+            isApplyingLayout = true
+            try {
+                applyFloatingWindowLayoutInternal(service, inputView)
+            } finally {
+                isApplyingLayout = false
+            }
+        }
+
+        private fun applyFloatingWindowLayoutInternal(service: InputMethodService, inputView: View?) {
             val window = service.window?.window ?: return
             val lp = window.attributes ?: return
             val floating = isFloatingModeEnabled(service)
@@ -129,8 +150,16 @@ class FloatingKeyboardManager {
             val screenW = metrics.widthPixels
             val screenH = metrics.heightPixels
 
+            // Cache dimensions to avoid recalculating when nothing changed.
+            if (!floating && screenW == lastScreenW && screenH == lastScreenH) {
+                return
+            }
+            lastScreenW = screenW
+            lastScreenH = screenH
+
             if (floating) {
                 val kbWidth = getFloatingKeyboardWidth(service, ResourceUtils.getDefaultKeyboardWidth(service))
+                lastKbW = kbWidth
 
                 val estimatedHeight = mainFrame?.height?.takeIf { it > 0 }
                     ?: inputView?.measuredHeight?.takeIf { it > 0 }
@@ -144,11 +173,11 @@ class FloatingKeyboardManager {
                     lp.gravity = Gravity.TOP or Gravity.START
                     changed = true
                 }
-                if (lp.x != pos[0]) {
+                if (abs(lp.x - pos[0]) > POSITION_THRESHOLD_PX) {
                     lp.x = pos[0]
                     changed = true
                 }
-                if (lp.y != pos[1]) {
+                if (abs(lp.y - pos[1]) > POSITION_THRESHOLD_PX) {
                     lp.y = pos[1]
                     changed = true
                 }
@@ -165,26 +194,29 @@ class FloatingKeyboardManager {
                     inputView?.requestLayout()
                 }
 
-                // Ensure position is adjusted once the view is measured and real height is known
+                // Ensure position is adjusted once the view is measured and real height is known.
+                // Idempotent: only reposition if the change is visible, and save only on real moves.
                 mainFrame?.post {
+                    if (isApplyingLayout) return@post
                     if (!isFloatingModeEnabled(service)) return@post
                     val realH = mainFrame.height
-                    if (realH > 0) {
-                        val sideMargin = dpToPx(service, MIN_SIDE_MARGIN_DP)
-                        val topMargin = dpToPx(service, MIN_TOP_MARGIN_DP)
-                        val bottomMargin = dpToPx(service, MIN_BOTTOM_MARGIN_DP)
-                        val currentX = lp.x
-                        val currentY = lp.y
-                        val maxX = max(sideMargin, screenW - kbWidth - sideMargin)
-                        val maxY = max(topMargin, screenH - realH - bottomMargin)
-                        val clampedX = currentX.coerceIn(sideMargin, maxX)
-                        val clampedY = currentY.coerceIn(topMargin, maxY)
-                        if (clampedX != currentX || clampedY != currentY) {
-                            lp.x = clampedX
-                            lp.y = clampedY
-                            window.attributes = lp
-                            saveFloatingPosition(service, clampedX, clampedY)
-                        }
+                    if (realH <= 0) return@post
+                    val sideMargin = dpToPx(service, MIN_SIDE_MARGIN_DP)
+                    val topMargin = dpToPx(service, MIN_TOP_MARGIN_DP)
+                    val bottomMargin = dpToPx(service, MIN_BOTTOM_MARGIN_DP)
+                    val currentX = lp.x
+                    val currentY = lp.y
+                    val maxX = max(sideMargin, screenW - kbWidth - sideMargin)
+                    val maxY = max(topMargin, screenH - realH - bottomMargin)
+                    val clampedX = currentX.coerceIn(sideMargin, maxX)
+                    val clampedY = currentY.coerceIn(topMargin, maxY)
+                    val dx = abs(clampedX - currentX)
+                    val dy = abs(clampedY - currentY)
+                    if (dx > POSITION_THRESHOLD_PX || dy > POSITION_THRESHOLD_PX) {
+                        lp.x = clampedX
+                        lp.y = clampedY
+                        window.attributes = lp
+                        saveFloatingPosition(service, clampedX, clampedY)
                     }
                 }
             } else {
