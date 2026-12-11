@@ -121,9 +121,9 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val cutout = insets.displayCutout
             if (cutout != null) {
-                val safe = cutout.safeInsets
-                leftInset = maxOf(leftInset, safe.left)
-                rightInset = maxOf(rightInset, safe.right)
+                val safe = cutout.getSafeInsets()
+                leftInset = Math.max(leftInset, safe.left)
+                rightInset = Math.max(rightInset, safe.right)
             }
         }
 
