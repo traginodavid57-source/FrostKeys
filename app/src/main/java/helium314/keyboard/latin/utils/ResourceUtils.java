@@ -19,6 +19,7 @@ import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.WindowMetrics;
 
+import helium314.keyboard.latin.FloatingKeyboardManager;
 import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.settings.SettingsValues;
 
@@ -38,6 +39,9 @@ public final class ResourceUtils {
 
     public static int getKeyboardWidth(final Context ctx, final SettingsValues settingsValues) {
         final int defaultKeyboardWidth = getDefaultKeyboardWidth(ctx);
+        if (FloatingKeyboardManager.Companion.isFloatingModeEnabled(ctx)) {
+            return FloatingKeyboardManager.Companion.getFloatingKeyboardWidth(ctx, defaultKeyboardWidth);
+        }
         if (settingsValues.mOneHandedModeEnabled) {
             return (int) (settingsValues.mOneHandedModeScale * defaultKeyboardWidth);
         }

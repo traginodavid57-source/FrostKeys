@@ -17,6 +17,7 @@ import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.FoldableUtils
+import helium314.keyboard.latin.utils.ResourceUtils
 import helium314.keyboard.latin.utils.prefs
 import kotlin.math.max
 import kotlin.math.min
@@ -58,6 +59,14 @@ class FloatingKeyboardManager {
         fun setFloatingScale(context: Context, scale: Float) {
             val isLandscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
             Settings.writeFloatingKeyboardScale(context.prefs(), scale, isLandscape, FoldableUtils.isFolded)
+        }
+
+        fun getFloatingKeyboardWidth(context: Context, screenWidth: Int): Int {
+            val scale = getFloatingScale(context)
+            val isLandscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            val baseScale = if (isLandscape) 0.58f else 0.84f
+            val effectiveScale = (baseScale * scale).coerceIn(0.45f, 0.96f)
+            return (screenWidth * effectiveScale).toInt().coerceIn(min(screenWidth, (screenWidth * 0.40f).toInt()), screenWidth)
         }
 
         fun getFloatingPosition(
@@ -124,11 +133,7 @@ class FloatingKeyboardManager {
                 window.setGravity(Gravity.TOP or Gravity.START)
                 lp.gravity = Gravity.TOP or Gravity.START
 
-                val scale = getFloatingScale(service)
-                val isLandscape = service.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-                val baseScale = if (isLandscape) 0.58f else 0.84f
-                val effectiveScale = (baseScale * scale).coerceIn(0.45f, 0.96f)
-                val kbWidth = (screenW * effectiveScale).toInt().coerceIn(min(screenW, (screenW * 0.40f).toInt()), screenW)
+                val kbWidth = getFloatingKeyboardWidth(service, ResourceUtils.getDefaultKeyboardWidth(service))
 
                 val estimatedHeight = mainFrame?.height?.takeIf { it > 0 }
                     ?: inputView?.measuredHeight?.takeIf { it > 0 }
@@ -243,6 +248,7 @@ class FloatingKeyboardManager {
                                 else -> 0.85f
                             }
                             setFloatingScale(service, nextScale)
+                            applyFloatingWindowLayout(service, mainKeyboardFrame)
                             KeyboardSwitcher.getInstance().reloadKeyboard()
                             lastTapTime = 0L
                             return@setOnTouchListener true
