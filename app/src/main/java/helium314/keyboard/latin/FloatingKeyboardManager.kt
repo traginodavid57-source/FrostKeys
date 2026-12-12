@@ -280,7 +280,7 @@ class FloatingKeyboardManager {
                 KeyboardSwitcher.getInstance().setFloatingModeEnabled(false)
             }
 
-            val screenDpW = service.resources.displayMetrics.widthPixels / service.resources.displayMetrics.density
+            val screenDpW = (service.resources.displayMetrics.widthPixels / service.resources.displayMetrics.density).toInt()
             val widthStepDp = 20
 
             btnShrink?.setOnClickListener {
@@ -290,7 +290,7 @@ class FloatingKeyboardManager {
                 } else {
                     // From auto/scale mode: start at current computed width minus step
                     val curPx = getFloatingKeyboardWidth(service, ResourceUtils.getDefaultKeyboardWidth(service))
-                    (curPx / service.resources.displayMetrics.density - widthStepDp).coerceAtLeast((screenDpW * 0.40f).toInt())
+                    ((curPx / service.resources.displayMetrics.density).toInt() - widthStepDp).coerceAtLeast((screenDpW * 0.40f).toInt())
                 }
                 setFloatingKeyboardWidthDp(service, newW)
                 applyFloatingWindowLayout(service, mainKeyboardFrame)
@@ -303,7 +303,7 @@ class FloatingKeyboardManager {
                     (currentW + widthStepDp).coerceAtMost(screenDpW.toInt())
                 } else {
                     val curPx = getFloatingKeyboardWidth(service, ResourceUtils.getDefaultKeyboardWidth(service))
-                    (curPx / service.resources.displayMetrics.density + widthStepDp).coerceAtMost(screenDpW.toInt())
+                    ((curPx / service.resources.displayMetrics.density).toInt() + widthStepDp).coerceAtMost(screenDpW)
                 }
                 setFloatingKeyboardWidthDp(service, newW)
                 applyFloatingWindowLayout(service, mainKeyboardFrame)
