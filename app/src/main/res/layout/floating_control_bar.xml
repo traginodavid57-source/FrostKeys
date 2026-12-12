@@ -21,6 +21,16 @@
         android:src="@drawable/ic_chevron_down"
         android:contentDescription="@string/floating" />
 
+    <ImageButton
+        android:id="@+id/btn_floating_shrink"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:padding="6dp"
+        android:scaleType="fitCenter"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:src="@drawable/ic_zoom_out"
+        android:contentDescription="@string/floating_shrink" />
+
     <FrameLayout
         android:id="@+id/floating_drag_handle_container"
         android:layout_width="0dp"
@@ -36,6 +46,16 @@
             android:layout_gravity="center"
             android:background="@drawable/floating_drag_handle_bg" />
     </FrameLayout>
+
+    <ImageButton
+        android:id="@+id/btn_floating_grow"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:padding="6dp"
+        android:scaleType="fitCenter"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:src="@drawable/ic_zoom_in"
+        android:contentDescription="@string/floating_grow" />
 
     <View
         android:id="@+id/floating_spacer_right"

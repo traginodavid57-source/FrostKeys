@@ -178,6 +178,7 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String PREF_FLOATING_KEYBOARD_SCALE_PREFIX = "floating_keyboard_scale";
     public static final String PREF_FLOATING_KEYBOARD_X_PREFIX = "floating_keyboard_x";
     public static final String PREF_FLOATING_KEYBOARD_Y_PREFIX = "floating_keyboard_y";
+    public static final String PREF_FLOATING_KEYBOARD_WIDTH_PREFIX = "floating_keyboard_width";
 
     public static final String PREF_SHOW_NUMBER_ROW = "show_number_row";
     public static final String PREF_SHOW_NUMBER_ROW_IN_SYMBOLS = "show_number_row_in_symbols";
@@ -544,6 +545,18 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
         String keyX = SettingsKt.createPrefKeyForBooleanSettings(PREF_FLOATING_KEYBOARD_X_PREFIX, index, 3);
         String keyY = SettingsKt.createPrefKeyForBooleanSettings(PREF_FLOATING_KEYBOARD_Y_PREFIX, index, 3);
         prefs.edit().putInt(keyX, x).putInt(keyY, y).apply();
+    }
+
+    public static int readFloatingKeyboardWidth(SharedPreferences prefs, boolean landscape, boolean folded) {
+        int index = SettingsKt.findIndexOfDefaultSetting(landscape, false, folded);
+        String key = SettingsKt.createPrefKeyForBooleanSettings(PREF_FLOATING_KEYBOARD_WIDTH_PREFIX, index, 3);
+        return PreferenceUtils.getIntSafe(prefs, key, Defaults.PREF_FLOATING_KEYBOARD_WIDTH);
+    }
+
+    public static void writeFloatingKeyboardWidth(SharedPreferences prefs, int width, boolean landscape, boolean folded) {
+        int index = SettingsKt.findIndexOfDefaultSetting(landscape, false, folded);
+        String key = SettingsKt.createPrefKeyForBooleanSettings(PREF_FLOATING_KEYBOARD_WIDTH_PREFIX, index, 3);
+        prefs.edit().putInt(key, width).apply();
     }
 
     public void writeSplitKeyboardEnabled(boolean enabled, boolean isLandscape, boolean isFolded) {

@@ -73,11 +73,25 @@ class FloatingKeyboardManager {
         }
 
         fun getFloatingKeyboardWidth(context: Context, screenWidth: Int): Int {
-            val scale = getFloatingScale(context)
             val isLandscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            val savedWidth = Settings.readFloatingKeyboardWidth(context.prefs(), isLandscape, FoldableUtils.isFolded)
+            if (savedWidth > 0) {
+                return savedWidth.coerceIn((screenWidth * 0.40f).toInt(), screenWidth)
+            }
+            val scale = getFloatingScale(context)
             val baseScale = if (isLandscape) 0.58f else 0.84f
             val effectiveScale = (baseScale * scale).coerceIn(0.45f, 0.96f)
             return (screenWidth * effectiveScale).toInt().coerceIn(min(screenWidth, (screenWidth * 0.40f).toInt()), screenWidth)
+        }
+
+        fun getFloatingKeyboardWidthDp(context: Context): Int {
+            val isLandscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            return Settings.readFloatingKeyboardWidth(context.prefs(), isLandscape, FoldableUtils.isFolded)
+        }
+
+        fun setFloatingKeyboardWidthDp(context: Context, widthDp: Int) {
+            val isLandscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            Settings.writeFloatingKeyboardWidth(context.prefs(), widthDp, isLandscape, FoldableUtils.isFolded)
         }
 
         fun getFloatingPosition(
@@ -251,6 +265,8 @@ class FloatingKeyboardManager {
         fun setupFloatingControlBar(service: LatinIME, mainKeyboardFrame: View) {
             val controlBar = mainKeyboardFrame.findViewById<View>(R.id.floating_control_bar) ?: return
             val btnDock = controlBar.findViewById<ImageButton>(R.id.btn_floating_dock)
+            val btnShrink = controlBar.findViewById<ImageButton>(R.id.btn_floating_shrink)
+            val btnGrow = controlBar.findViewById<ImageButton>(R.id.btn_floating_grow)
             val dragContainer = controlBar.findViewById<View>(R.id.floating_drag_handle_container)
             val dragHandlePill = controlBar.findViewById<View>(R.id.floating_drag_handle_pill)
 
@@ -262,6 +278,36 @@ class FloatingKeyboardManager {
             btnDock?.setOnClickListener {
                 setFloatingModeEnabled(service, false)
                 KeyboardSwitcher.getInstance().setFloatingModeEnabled(false)
+            }
+
+            val screenDpW = service.resources.displayMetrics.widthPixels / service.resources.displayMetrics.density
+            val widthStepDp = 20
+
+            btnShrink?.setOnClickListener {
+                val currentW = getFloatingKeyboardWidthDp(service)
+                val newW = if (currentW > 0) {
+                    (currentW - widthStepDp).coerceAtLeast((screenDpW * 0.40f).toInt())
+                } else {
+                    // From auto/scale mode: start at current computed width minus step
+                    val curPx = getFloatingKeyboardWidth(service, ResourceUtils.getDefaultKeyboardWidth(service))
+                    (curPx / service.resources.displayMetrics.density - widthStepDp).coerceAtLeast((screenDpW * 0.40f).toInt())
+                }
+                setFloatingKeyboardWidthDp(service, newW)
+                applyFloatingWindowLayout(service, mainKeyboardFrame)
+                KeyboardSwitcher.getInstance().reloadKeyboard()
+            }
+
+            btnGrow?.setOnClickListener {
+                val currentW = getFloatingKeyboardWidthDp(service)
+                val newW = if (currentW > 0) {
+                    (currentW + widthStepDp).coerceAtMost(screenDpW.toInt())
+                } else {
+                    val curPx = getFloatingKeyboardWidth(service, ResourceUtils.getDefaultKeyboardWidth(service))
+                    (curPx / service.resources.displayMetrics.density + widthStepDp).coerceAtMost(screenDpW.toInt())
+                }
+                setFloatingKeyboardWidthDp(service, newW)
+                applyFloatingWindowLayout(service, mainKeyboardFrame)
+                KeyboardSwitcher.getInstance().reloadKeyboard()
             }
 
             var startTouchX = 0f

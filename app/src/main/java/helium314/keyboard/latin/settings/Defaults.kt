@@ -136,6 +136,7 @@ object Defaults {
     const val PREF_FLOATING_KEYBOARD_SCALE = 1f
     const val PREF_FLOATING_KEYBOARD_X = -1
     const val PREF_FLOATING_KEYBOARD_Y = -1
+    const val PREF_FLOATING_KEYBOARD_WIDTH = 0
     const val PREF_SHOW_NUMBER_ROW = false
     const val PREF_SHOW_NUMBER_ROW_IN_SYMBOLS = true
     const val PREF_LOCALIZED_NUMBER_ROW = true
