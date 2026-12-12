@@ -267,6 +267,7 @@ class FloatingKeyboardManager {
             val btnDock = controlBar.findViewById<ImageButton>(R.id.btn_floating_dock)
             val btnShrink = controlBar.findViewById<ImageButton>(R.id.btn_floating_shrink)
             val btnGrow = controlBar.findViewById<ImageButton>(R.id.btn_floating_grow)
+            val btnResize = controlBar.findViewById<ImageButton>(R.id.btn_floating_resize)
             val dragContainer = controlBar.findViewById<View>(R.id.floating_drag_handle_container)
             val dragHandlePill = controlBar.findViewById<View>(R.id.floating_drag_handle_pill)
 
@@ -331,6 +332,18 @@ class FloatingKeyboardManager {
             var lastAppliedX = 0
             var lastAppliedY = 0
 
+            // Resize state
+            var isResizing = false
+            var startResizeX = 0f
+            var startResizeY = 0f
+            var startWindowW = 0
+            var startWindowH = 0
+            var pendingW = 0
+            var pendingH = 0
+            var frameScheduledResize = false
+            var lastAppliedW = 0
+            var lastAppliedH = 0
+
             val frameCallback = object : Choreographer.FrameCallback {
                 override fun doFrame(frameTimeNanos: Long) {
                     frameScheduled = false
@@ -352,6 +365,111 @@ class FloatingKeyboardManager {
                             }
                         }
                     }
+                }
+            }
+
+            val frameCallbackResize = object : Choreographer.FrameCallback {
+                override fun doFrame(frameTimeNanos: Long) {
+                    frameScheduledResize = false
+                    service.window?.window?.let { window ->
+                        window.attributes?.let { lp ->
+                            // Só reescreve quando mudou o suficiente para ser visível
+                            if (abs(pendingW - lastAppliedW) > 2 || abs(pendingH - lastAppliedH) > 2) {
+                                lp.width = pendingW
+                                lp.height = pendingH
+                                window.attributes = lp
+                                lastAppliedW = lp.width
+                                lastAppliedH = lp.height
+                                mainKeyboardFrame.requestLayout()
+                            }
+                            if (isResizing) {
+                                frameScheduledResize = true
+                                Choreographer.getInstance().postFrameCallback(this)
+                            }
+                        }
+                    }
+                }
+            }
+
+            btnResize?.setOnTouchListener { v, event ->
+                val window = service.window?.window ?: return@setOnTouchListener false
+                val lp = window.attributes ?: return@setOnTouchListener false
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        v.parent?.requestDisallowInterceptTouchEvent(true)
+                        mainKeyboardFrame.parent?.requestDisallowInterceptTouchEvent(true)
+
+                        startResizeX = event.rawX
+                        startResizeY = event.rawY
+                        startWindowW = lp.width
+                        startWindowH = lp.height
+                        isResizing = true
+
+                        val metrics = service.resources.displayMetrics
+                        cachedScreenW = metrics.widthPixels
+                        cachedScreenH = metrics.heightPixels
+                        cachedKbW = lp.width
+                        cachedKbH = mainKeyboardFrame.height.takeIf { it > 0 } ?: (cachedScreenH * 0.35f).toInt()
+
+                        val sideMargin = dpToPx(service, MIN_SIDE_MARGIN_DP)
+                        val topMargin = dpToPx(service, MIN_TOP_MARGIN_DP)
+                        val bottomMargin = dpToPx(service, MIN_BOTTOM_MARGIN_DP)
+
+                        cachedMinX = sideMargin
+                        cachedMaxX = max(sideMargin, cachedScreenW - sideMargin)
+                        cachedMinY = topMargin
+                        cachedMaxY = max(topMargin, cachedScreenH - bottomMargin)
+
+                        // Visual feedback
+                        dragHandlePill?.animate()?.scaleX(1.15f)?.scaleY(1.25f)?.alpha(0.85f)?.setDuration(120)?.start()
+                        runCatching {
+                            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        if (!isResizing) return@setOnTouchListener true
+
+                        val dx = (event.rawX - startResizeX).toInt()
+                        val dy = (event.rawY - startResizeY).toInt()
+
+                        // Redimensiona largura e altura livremente, com limites
+                        pendingW = (startWindowW + dx).coerceIn(
+                            (cachedScreenW * 0.40f).toInt(), cachedMaxX - cachedMinX
+                        )
+                        pendingH = (startWindowH + dy).coerceIn(
+                            (cachedScreenH * 0.25f).toInt(), cachedMaxY - cachedMinY
+                        )
+
+                        if (!frameScheduledResize) {
+                            frameScheduledResize = true
+                            Choreographer.getInstance().postFrameCallback(frameCallbackResize)
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        Choreographer.getInstance().removeFrameCallback(frameCallbackResize)
+                        if (frameScheduledResize) {
+                            frameScheduledResize = false
+                            lp.width = pendingW.coerceIn(cachedMinX, cachedMaxX)
+                            lp.height = pendingH.coerceIn(cachedMinY, cachedMaxY)
+                            window.attributes = lp
+                            mainKeyboardFrame.requestLayout()
+                        }
+                        val saveW = lp.width
+                        val saveH = lp.height
+                        if (isResizing) {
+                            isResizing = false
+                            dragHandlePill?.animate()?.scaleX(1.0f)?.scaleY(1.0f)?.alpha(1.0f)?.setDuration(150)?.start()
+                            // Salva largura em dp para persistência
+                            val density = service.resources.displayMetrics.density
+                            setFloatingKeyboardWidthDp(service, (saveW / density).toInt())
+                            applyFloatingWindowLayout(service, mainKeyboardFrame)
+                            KeyboardSwitcher.getInstance().reloadKeyboard()
+                        }
+                        true
+                    }
+                    else -> false
                 }
             }
 

@@ -431,6 +431,7 @@
     <string name="floating" tools:keep="@string/floating">Floating keyboard</string>
     <string name="floating_shrink" tools:keep="@string/floating_shrink">Shrink floating keyboard</string>
     <string name="floating_grow" tools:keep="@string/floating_grow">Grow floating keyboard</string>
+    <string name="floating_resize" tools:keep="@string/floating_resize">Resize floating keyboard</string>
     <string name="dock_keyboard" tools:keep="@string/dock_keyboard">Dock keyboard</string>
     <string name="full_left" tools:keep="@string/full_left">Full left</string>
     <string name="full_right" tools:keep="@string/full_right">Full right</string>
