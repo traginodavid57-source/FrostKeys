@@ -282,14 +282,28 @@ class FloatingKeyboardManager {
             var cachedMinY = 0
             var cachedMaxY = 0
 
+            var lastAppliedX = 0
+            var lastAppliedY = 0
+
             val frameCallback = object : Choreographer.FrameCallback {
                 override fun doFrame(frameTimeNanos: Long) {
                     frameScheduled = false
                     service.window?.window?.let { window ->
                         window.attributes?.let { lp ->
-                            lp.x = pendingX
-                            lp.y = pendingY
-                            window.attributes = lp
+                            // Só reescreve window.attributes quando a posição mudou o suficiente
+                            // para ser visível, evitando relayout caro a cada frame (60fps).
+                            if (abs(pendingX - lastAppliedX) > 2 || abs(pendingY - lastAppliedY) > 2) {
+                                lp.x = pendingX.coerceIn(cachedMinX, cachedMaxX)
+                                lp.y = pendingY.coerceIn(cachedMinY, cachedMaxY)
+                                window.attributes = lp
+                                lastAppliedX = lp.x
+                                lastAppliedY = lp.y
+                            }
+                            // Reagenda se ainda estiver arrastando
+                            if (isDragging) {
+                                frameScheduled = true
+                                Choreographer.getInstance().postFrameCallback(this)
+                            }
                         }
                     }
                 }
