@@ -2,7 +2,7 @@
 
 #include <sys/stat.h>
 
-#include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <memory>
 #include <mutex>
@@ -20,15 +20,12 @@ using marian::bergamot::Response;
 using marian::bergamot::ResponseOptions;
 using marian::bergamot::TranslationModel;
 
-// Lifecycle only. Translation itself is lock-free: two concurrent requests are
-// serialized by marian's own batching pool, and a per-call mutex here would
-// only stall the keyboard behind an unrelated request.
 std::mutex g_lifecycle;
 std::unique_ptr<AsyncService> g_service;
 std::shared_ptr<TranslationModel> g_model;
 std::string g_model_dir;
 
-std::atomic<bool> g_cancelled{false};
+std::string g_pair;
 
 // Shared between the waiter and marian's callback thread. Kept alive by the
 // lambda marian captures, so abandoning the wait can never dangle it.
@@ -37,7 +34,19 @@ struct Result {
   std::condition_variable cv;
   std::string text;
   bool done = false;
+  bool cancelled = false;
 };
+
+std::weak_ptr<Result> g_pending;
+
+void CancelLocked() {
+  if (auto pending = g_pending.lock()) {
+    std::lock_guard<std::mutex> lock(pending->m);
+    pending->cancelled = true;
+    pending->cv.notify_all();
+  }
+  if (g_service) g_service->clear();
+}
 
 bool FileExists(const std::string &path) {
   struct stat st;
@@ -47,9 +56,9 @@ bool FileExists(const std::string &path) {
 // Builds the marian config. The model's architecture is embedded in the .bin,
 // so only runtime options are needed here.
 std::string BuildConfig(const std::string &modelDir) {
-  const std::string model = modelDir + "/model.enpt.intgemm.alphas.bin";
-  const std::string lex = modelDir + "/lex.50.50.enpt.s2t.bin";
-  const std::string vocab = modelDir + "/vocab.enpt.spm";
+  const std::string model = modelDir + "/model";
+  const std::string lex = modelDir + "/lex";
+  const std::string vocab = modelDir + "/vocab";
 
   std::ostringstream y;
   y << "models:\n"
@@ -72,16 +81,16 @@ std::string BuildConfig(const std::string &modelDir) {
 }
 
 void ThrowIfMissing(const std::string &modelDir) {
-  for (const char *f : {"model.enpt.intgemm.alphas.bin", "lex.50.50.enpt.s2t.bin", "vocab.enpt.spm"}) {
+  for (const char *f : {"model", "lex", "vocab"}) {
     if (!FileExists(modelDir + "/" + f)) throw std::runtime_error(std::string("model file missing: ") + f);
   }
 }
 
 }  // namespace
 
-int EngineInit(const std::string &modelDir, int cpuThreads) {
+int EngineInit(const std::string &modelDir, const std::string &pair, int cpuThreads) {
   std::lock_guard<std::mutex> lock(g_lifecycle);
-  if (g_service && g_model && g_model_dir == modelDir) return kOk;  // idempotent
+  if (g_service && g_model && g_model_dir == modelDir && g_pair == pair) return kOk;  // idempotent
 
   try {
     ThrowIfMissing(modelDir);
@@ -90,6 +99,7 @@ int EngineInit(const std::string &modelDir, int cpuThreads) {
   }
 
   try {
+    CancelLocked();
     g_service.reset();
     g_model.reset();
 
@@ -101,7 +111,7 @@ int EngineInit(const std::string &modelDir, int cpuThreads) {
     auto options = marian::bergamot::parseOptionsFromString(BuildConfig(modelDir), /*validate=*/true);
     g_model = g_service->createCompatibleModel(options);
     g_model_dir = modelDir;
-    g_cancelled = false;
+    g_pair = pair;
     return kOk;
   } catch (const std::exception &) {
     g_service.reset();
@@ -112,32 +122,28 @@ int EngineInit(const std::string &modelDir, int cpuThreads) {
 }
 
 int EngineTranslate(const std::string &text, const std::string &languagePair, std::string &out) {
-  if (languagePair != "en->pt") return kNotReady;
+
   if (text.empty()) {
     out.clear();
     return kOk;
   }
 
-  std::shared_ptr<AsyncService> service;
-  std::shared_ptr<TranslationModel> model;
-  {
-    std::lock_guard<std::mutex> lock(g_lifecycle);
-    if (!g_service || !g_model) return kNotReady;
-    service = std::shared_ptr<AsyncService>(g_service.get(), [](AsyncService *) {});
-    model = g_model;
-  }
-
-  g_cancelled = false;
   auto result = std::make_shared<Result>();
-
   try {
+    std::lock_guard<std::mutex> lock(g_lifecycle);
+    if (!g_service || !g_model || languagePair != g_pair) return kNotReady;
+    if (!g_pending.expired()) return kNotReady;
+    g_pending = result;
     ResponseOptions opts;
     opts.qualityScores = false;
     opts.alignment = false;
     opts.HTML = false;
-    service->translate(model, std::string(text), [result](Response r) {
+    g_service->translate(g_model, std::string(text), [weak = std::weak_ptr<Result>(result)](Response r) {
+      auto result = weak.lock();
+      if (!result) return;
       {
         std::lock_guard<std::mutex> lock(result->m);
+        if (result->cancelled) return;
         result->text = std::move(r.target.text);
         result->done = true;
       }
@@ -149,12 +155,11 @@ int EngineTranslate(const std::string &text, const std::string &languagePair, st
 
   std::unique_lock<std::mutex> lock(result->m);
   const bool finished = result->cv.wait_for(lock, std::chrono::seconds(30), [&] {
-    return result->done || g_cancelled.load();
+    return result->done || result->cancelled;
   });
 
-  if (!finished || g_cancelled.load()) {
-    lock.unlock();
-    service->clear();  // drop whatever is still queued
+  if (!finished || result->cancelled) {
+    result->cancelled = true;
     return kCancelled;
   }
 
@@ -163,22 +168,17 @@ int EngineTranslate(const std::string &text, const std::string &languagePair, st
 }
 
 void EngineCancel() {
-  g_cancelled = true;
   std::lock_guard<std::mutex> lock(g_lifecycle);
-  if (g_service) g_service->clear();
+  CancelLocked();
 }
 
 void EngineRelease() {
   std::lock_guard<std::mutex> lock(g_lifecycle);
-  g_cancelled = true;
-  // Order matters: tear down the model's backends before the service that
-  // owns the worker threads, otherwise the workers race a dying graph.
+  CancelLocked();
+  g_service.reset();
   g_model.reset();
-  if (g_service) {
-    g_service->clear();
-    g_service.reset();
-  }
   g_model_dir.clear();
+  g_pair.clear();
 }
 
 bool EngineIsReady() {
@@ -186,6 +186,6 @@ bool EngineIsReady() {
   return g_service && g_model;
 }
 
-const char *EngineVersion() { return "frostkeys-bergamot-1 (bergamot 9271618, marian 2781d73)"; }
+const char *EngineVersion() { return "frostkeys-bergamot-2 (bergamot 9271618, marian 2781d73)"; }
 
 }  // namespace frostkeys

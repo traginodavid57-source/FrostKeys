@@ -120,6 +120,7 @@ fun MainSettingsScreen(
     onClickLanguage: () -> Unit,
     onClickLayouts: () -> Unit,
     onClickDictionaries: () -> Unit,
+    onClickTranslation: () -> Unit,
     onClickCloud: () -> Unit,
     onClickWelcomeWizard: () -> Unit,
     onClickBack: () -> Unit,
@@ -210,6 +211,12 @@ fun MainSettingsScreen(
                 title = stringResource(R.string.settings_screen_toolbar),
                 description = "Customize the toolbar layout and pinned buttons",
                 onClick = onClickToolbar
+            )
+            Md3ePreference(
+                icon = "language",
+                title = stringResource(R.string.translation_packages),
+                description = stringResource(R.string.translation_packages_summary),
+                onClick = onClickTranslation
             )
             Md3ePreference(
                 icon = "cloud",
@@ -694,7 +701,7 @@ private fun PreviewScreen() {
     initPreview(LocalContext.current)
     Theme(previewDark) {
         Surface {
-            MainSettingsScreen({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+            MainSettingsScreen({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
         }
     }
 }

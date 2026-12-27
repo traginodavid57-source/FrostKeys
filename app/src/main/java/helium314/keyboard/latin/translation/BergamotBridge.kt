@@ -14,9 +14,6 @@ package helium314.keyboard.latin.translation
  */
 object BergamotBridge {
 
-    /** Único par suportado. Pares diferentes são recusados, nunca simulados. */
-    const val PAIR = "en->pt"
-
     const val OK = 0
     const val NOT_READY = -1
     const val MODEL_MISSING = -2
@@ -30,12 +27,12 @@ object BergamotBridge {
      */
     val available: Boolean = try {
         System.loadLibrary("bergamot_bridge")
-        true
+        nativeVersion().startsWith("frostkeys-bergamot-2 ")
     } catch (t: Throwable) {
         false
     }
 
-    private external fun nativeInit(modelDir: String, cpuThreads: Int): Int
+    private external fun nativeInit(modelDir: String, pair: String, cpuThreads: Int): Int
     private external fun nativeTranslate(text: String?, languagePair: String): String?
     private external fun nativeCancel()
     private external fun nativeRelease()
@@ -44,14 +41,14 @@ object BergamotBridge {
 
     fun version(): String = if (available) nativeVersion() else "unavailable"
 
-    /** Idempotente no lado nativo: repetir com o mesmo diretório não recarrega. */
-    fun init(modelDir: String, cpuThreads: Int = 2): Int =
-        if (available) nativeInit(modelDir, cpuThreads) else NOT_READY
+    /** Idempotente no lado nativo: repetir com o mesmo diretório e par não recarrega. */
+    fun init(modelDir: String, pair: String, cpuThreads: Int = 2): Int =
+        if (available) nativeInit(modelDir, pair, cpuThreads) else NOT_READY
 
     fun isReady(): Boolean = available && nativeIsReady()
 
     /** Nulo significa cancelado/indisponível; exceção significa falha nativa. */
-    fun translate(text: String?, languagePair: String = PAIR): String? =
+    fun translate(text: String?, languagePair: String): String? =
         if (available) nativeTranslate(text, languagePair) else null
 
     fun cancel() {

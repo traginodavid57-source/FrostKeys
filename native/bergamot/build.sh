@@ -7,8 +7,9 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
-BERGAMOT="${BERGAMOT_SRC:-$HOME/.cache/bergamot-work/bergamot-translator}"
-BUILD="$HOME/.cache/bergamot-work/build-arm64-v8a"
+WORK="${BERGAMOT_WORK:-$HOME/.cache/bergamot-work}"
+BERGAMOT="${BERGAMOT_SRC:-$WORK/bergamot-translator}"
+BUILD="$WORK/build-arm64-v8a"
 OUT="$ROOT/app/src/main/jniLibs/arm64-v8a"
 
 [ -f "$BERGAMOT/CMakeLists.txt" ] || { echo "BERGAMOT_SRC missing: $BERGAMOT" >&2; exit 1; }
@@ -35,6 +36,8 @@ fi
 cmake -S "$HERE" -B "$BUILD" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
   -DBERGAMOT_SRC="$BERGAMOT" \
+  -DPCRE2_INSTALL_PREFIX="$WORK/pcre2-install" \
+  -DCMAKE_CXX_FLAGS_RELEASE="-O2 -DNDEBUG" \
   -DCMAKE_C_COMPILER=clang \
   -DCMAKE_CXX_COMPILER=clang++ \
   -DCMAKE_POLICY_VERSION_MINIMUM=3.5

@@ -36,7 +36,7 @@ class KeyboardState(private val switchActions: SwitchActions) {
         fun setEmojiKeyboard()
         fun setClipboardKeyboard()
         fun setAiToolsKeyboard()
-        fun setAiToolsKeyboard(selectedTool: String?)
+        fun setTranslateKeyboard()
         fun setAccessPointKeyboard()
         fun setNumpadKeyboard()
         fun toggleNumpad(withSliding: Boolean, autoCapsFlags: Int, recapitalizeMode: RecapitalizeMode?, forceReturnToAlpha: Boolean)
@@ -151,7 +151,6 @@ class KeyboardState(private val switchActions: SwitchActions) {
             Mode.EMOJI -> setEmojiKeyboard()
             Mode.CLIPBOARD -> setClipboardKeyboard()
             Mode.AI_TOOLS -> setAiToolsKeyboard()
-            Mode.TRANSLATE -> setTranslateKeyboard()
             Mode.ACCESS_POINT -> setAccessPointKeyboard()
             // don't overwrite toggle state if reloading from orientation change, etc.
             Mode.NUMPAD -> setNumpadKeyboard(false, false, false)
@@ -317,19 +316,11 @@ class KeyboardState(private val switchActions: SwitchActions) {
         // Remember caps lock mode and reset alphabet shift state.
         prevMainKeyboardWasShiftLocked = alphabetShiftState.isShiftLocked
         alphabetShiftState.setShiftLocked(false)
-        switchActions.setAiToolsKeyboard(null)
+        switchActions.setAiToolsKeyboard()
     }
 
     private fun setTranslateKeyboard() {
-        if (DebugFlags.DEBUG_ENABLED) {
-            Log.d(TAG, "setTranslateKeyboard")
-        }
-        mode = Mode.TRANSLATE
-        recapitalizeMode = null
-        // Remember caps lock mode and reset alphabet shift state.
-        prevMainKeyboardWasShiftLocked = alphabetShiftState.isShiftLocked
-        alphabetShiftState.setShiftLocked(false)
-        switchActions.setAiToolsKeyboard("Translate")
+        switchActions.setTranslateKeyboard()
     }
 
     private fun setAccessPointKeyboard() {
@@ -395,7 +386,6 @@ class KeyboardState(private val switchActions: SwitchActions) {
             Mode.EMOJI -> setEmojiKeyboard()
             Mode.CLIPBOARD -> setClipboardKeyboard()
             Mode.AI_TOOLS -> setAiToolsKeyboard()
-            Mode.TRANSLATE -> setTranslateKeyboard()
             Mode.ACCESS_POINT -> setAccessPointKeyboard()
             Mode.NUMPAD -> {}
         }
@@ -756,7 +746,6 @@ class KeyboardState(private val switchActions: SwitchActions) {
         EMOJI,
         CLIPBOARD,
         AI_TOOLS,
-        TRANSLATE,
         ACCESS_POINT,
         NUMPAD,
     }

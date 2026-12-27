@@ -117,6 +117,8 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
                         }
                     else {
                         SettingsNavHost(
+                            startDestination = intent?.getStringExtra(SettingsDestination.TranslationPackages)
+                                ?.takeIf { it == SettingsDestination.TranslationPackages },
                             showWelcomeWizard = showWelcomeWizard,
                             onShowWelcomeWizardChanged = { showWelcomeWizard = it },
                             onClickBack = { this.finish() }

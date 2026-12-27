@@ -19,6 +19,7 @@ object CloudManager {
 
     enum class CloudFeature {
         TEST_CONNECTION,
+        TRANSLATION_MODELS,
         AI_WRITING_TOOLS,
         KLIPY_MEDIA
     }

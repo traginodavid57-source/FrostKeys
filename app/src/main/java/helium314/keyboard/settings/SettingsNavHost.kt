@@ -33,6 +33,7 @@ import helium314.keyboard.settings.screens.PreferencesScreen
 import helium314.keyboard.settings.screens.SecondaryLayoutScreen
 import helium314.keyboard.settings.screens.SubtypeScreen
 import helium314.keyboard.settings.screens.TextCorrectionScreen
+import helium314.keyboard.settings.screens.TranslationPackagesScreen
 import helium314.keyboard.settings.screens.ToolbarScreen
 import helium314.keyboard.settings.screens.gesturedata.GestureDataScreen
 import kotlinx.coroutines.CoroutineScope
@@ -81,6 +82,7 @@ fun SettingsNavHost(
                 onClickLanguage = { navController.navigate(SettingsDestination.Languages) },
                 onClickLayouts = { navController.navigate(SettingsDestination.Layouts) },
                 onClickDictionaries = { navController.navigate(SettingsDestination.Dictionaries) },
+                onClickTranslation = { navController.navigate(SettingsDestination.TranslationPackages) },
                 onClickCloud = { navController.navigate(SettingsDestination.Cloud) },
                 onClickWelcomeWizard = { navController.navigate(SettingsDestination.WelcomeWizard) },
                 onClickBack = ::goBack,
@@ -88,6 +90,9 @@ fun SettingsNavHost(
         }
         composable(SettingsDestination.About) {
             AboutScreen(onClickBack = ::goBack)
+        }
+        composable(SettingsDestination.TranslationPackages) {
+            TranslationPackagesScreen(onClickBack = ::goBack)
         }
         composable(SettingsDestination.Cloud) {
             CloudScreen(onClickBack = ::goBack)
@@ -171,6 +176,7 @@ object SettingsDestination {
     const val Settings = "settings"
     const val WelcomeWizard = "welcome_wizard"
     const val About = "about"
+    const val TranslationPackages = "translation_packages"
     const val Cloud = "cloud"
     const val TextCorrection = "text_correction"
     const val Preferences = "preferences"

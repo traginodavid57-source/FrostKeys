@@ -1,0 +1,230 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.latin.translation
+
+import android.content.Intent
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedTextRequest
+import android.widget.Toast
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import helium314.keyboard.latin.LatinIME
+import helium314.keyboard.latin.R
+import helium314.keyboard.latin.common.ColorType
+import helium314.keyboard.latin.common.Colors
+import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.settings.SettingsActivity
+import helium314.keyboard.settings.SettingsDestination
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import java.util.Locale
+
+internal fun canTranslate(info: EditorInfo?, incognito: Boolean): Boolean {
+    if (info == null || incognito || info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0) return false
+    val type = info.inputType
+    if (type and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0) return false
+    return when (type and (InputType.TYPE_MASK_CLASS or InputType.TYPE_MASK_VARIATION)) {
+        InputType.TYPE_CLASS_TEXT,
+        InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE,
+        InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_LONG_MESSAGE,
+        InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT -> true
+        else -> false
+    }
+}
+
+class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
+    val view = ComposeView(ime)
+    private var colors by mutableStateOf(Settings.getValues().mColors)
+    private var revision by mutableIntStateOf(0)
+    private var requested by mutableStateOf(true)
+    private var preview by mutableStateOf("")
+    private var original = ""
+    private var active = true
+    private val connection = ime.currentInputConnection
+    private val prefs = ime.prefs()
+
+    init {
+        view.setContent {
+            val palette = lightColorScheme(
+                onSurface = Color(colors.get(ColorType.KEY_TEXT)),
+                primary = Color(colors.get(ColorType.ACTION_KEY_BACKGROUND)),
+                onPrimary = Color(colors.get(ColorType.ACTION_KEY_ICON)),
+            )
+            MaterialTheme(colorScheme = palette) { Panel() }
+        }
+    }
+
+    fun updateColors(value: Colors) {
+        colors = value
+    }
+
+    fun changed() {
+        preview = ""
+        original = ""
+        requested = false
+        revision++
+    }
+
+    fun dispose() {
+        active = false
+        changed()
+        view.disposeComposition()
+        OfflineTranslator.release()
+    }
+
+    private fun readText(): String? {
+        if (!active || connection == null || ime.currentInputConnection !== connection ||
+            !canTranslate(ime.currentInputEditorInfo, Settings.getValues().mIncognitoModeEnabled)) return null
+        val selection = connection.getSelectedText(0)
+        if (!selection.isNullOrEmpty()) return selection.toString()
+        val request = ExtractedTextRequest().apply { hintMaxChars = 2001 }
+        return connection.getExtractedText(request, 0)?.text?.toString()
+    }
+
+    @Composable
+    private fun Panel() {
+        val locale = LocalConfiguration.current.locales[0]
+        val catalog = remember { TranslationModels.catalog(ime) }
+        val languages = remember(locale) {
+            catalog.values.flatMap { listOf(it.source, it.target) }.distinct().sortedBy { languageName(it, locale) }
+        }
+        var source by remember { mutableStateOf("en") }
+        var target by remember { mutableStateOf("pt") }
+        var live by remember { mutableStateOf(prefs.getBoolean("translation_live", false)) }
+        val steps = route(catalog.keys, source, target).map { catalog.getValue(it) }
+        val states = steps.map { it.status.collectAsState().value }
+        val missing = steps.zip(states).firstOrNull { !it.second.installed }?.first
+        var message by remember { mutableIntStateOf(R.string.translation_prompt) }
+
+        LaunchedEffect(revision, steps, states.map { it.installed }, live, requested) {
+            preview = ""
+            original = ""
+            message = R.string.translation_prompt
+            if (steps.isEmpty() || missing != null || (!live && !requested)) return@LaunchedEffect
+            delay(400)
+            val text = readText()
+            if (text.isNullOrBlank()) return@LaunchedEffect
+            if (text.length > 2000) {
+                message = R.string.translation_limit
+                return@LaunchedEffect
+            }
+            message = R.string.translation_wait
+            try {
+                val translated = OfflineTranslator.translate(text, steps)
+                if (translated.isBlank()) {
+                    message = R.string.translation_error
+                } else if (readText() == text) {
+                    original = text
+                    preview = translated
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                message = R.string.translation_error
+            }
+        }
+
+        Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val description = stringResource(R.string.translation_close)
+                TextButton(onClick = close::run, modifier = Modifier.semantics { contentDescription = description }) {
+                    Text("×", style = MaterialTheme.typography.titleLarge)
+                }
+                Language(source, languages, locale, R.string.translation_source, Modifier.weight(1f)) {
+                    source = it
+                    changed()
+                    requested = true
+                }
+                val swap = stringResource(R.string.translation_swap)
+                TextButton(onClick = {
+                    source = target.also { target = source }
+                    changed()
+                    requested = true
+                }, modifier = Modifier.semantics { contentDescription = swap }) { Text("⇄") }
+                Language(target, languages, locale, R.string.translation_target, Modifier.weight(1f)) {
+                    target = it
+                    changed()
+                    requested = true
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val missingState = missing?.status?.value
+                val text = when {
+                    steps.isEmpty() -> stringResource(R.string.translation_no_pair)
+                    missingState?.busy == true -> missingState.progress?.let { "$it%" } ?: "…"
+                    missing != null -> stringResource(R.string.translation_missing, missing.label(locale))
+                    preview.isNotEmpty() -> preview
+                    else -> stringResource(message)
+                }
+                Column(Modifier.weight(1f).heightIn(max = 74.dp).verticalScroll(rememberScrollState())) {
+                    if (steps.size == 2) Text(stringResource(R.string.translation_via), style = MaterialTheme.typography.labelSmall)
+                    Text(text, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
+                }
+                if (missing != null) {
+                    FilledTonalButton(onClick = {
+                        val destination = SettingsDestination.TranslationPackages
+                        ime.startActivity(Intent(ime, SettingsActivity::class.java)
+                            .putExtra(destination, destination).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }) { Text(stringResource(R.string.translation_packages)) }
+                } else {
+                    FilterChip(selected = live, onClick = {
+                        live = !live
+                        prefs.edit().putBoolean("translation_live", live).apply()
+                    }, label = { Text(stringResource(R.string.translation_live)) })
+                    Spacer(Modifier.width(4.dp))
+                    if (preview.isEmpty()) {
+                        Button(enabled = steps.isNotEmpty(), onClick = {
+                            revision++
+                            requested = true
+                        }) { Text(stringResource(R.string.translate)) }
+                    } else {
+                        Button(onClick = {
+                            if (readText() == original && connection?.commitText(preview, 1) == true) close.run()
+                            else changed()
+                        }) { Text(stringResource(R.string.translation_insert)) }
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun Language(
+        code: String,
+        languages: List<String>,
+        locale: Locale,
+        description: Int,
+        modifier: Modifier,
+        select: (String) -> Unit,
+    ) {
+        var expanded by remember { mutableStateOf(false) }
+        val label = stringResource(description)
+        Box(modifier) {
+            TextButton(onClick = { expanded = true }, modifier = Modifier.semantics { contentDescription = label }) {
+                Text(languageName(code, locale), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+                languages.forEach { language ->
+                    DropdownMenuItem(text = { Text(languageName(language, locale)) }, onClick = {
+                        expanded = false
+                        select(language)
+                    })
+                }
+            }
+        }
+    }
+}

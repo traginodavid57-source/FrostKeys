@@ -1033,6 +1033,7 @@ public class LatinIME extends InputMethodService implements
         mIsDestroyed = true;
         sInstance = null;
         mHandler.removeCallbacksAndMessages(null);
+        mKeyboardSwitcher.closeTranslation();
         mInputLogic.onDestroy();
         mClipboardHistoryManager.onDestroy();
         mDictionaryFacilitator.closeDictionaries();
@@ -1182,6 +1183,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onStartInput(final EditorInfo editorInfo, final boolean restarting) {
+        mKeyboardSwitcher.closeTranslation();
         mHandler.onStartInput(editorInfo, restarting);
     }
 
@@ -1195,6 +1197,7 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onFinishInputView(final boolean finishingInput) {
         StatsUtils.onFinishInputView();
+        mKeyboardSwitcher.closeTranslation();
         mHandler.onFinishInputView(finishingInput);
         mStatsUtilsManager.onFinishInputView();
         mGestureConsumer = GestureConsumer.NULL_GESTURE_CONSUMER;
@@ -1202,6 +1205,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onFinishInput() {
+        mKeyboardSwitcher.closeTranslation();
         mHandler.onFinishInput();
     }
 
@@ -1522,6 +1526,7 @@ public class LatinIME extends InputMethodService implements
     public void onUpdateSelection(final int oldSelStart, final int oldSelEnd,
             final int newSelStart, final int newSelEnd,
             final int composingSpanStart, final int composingSpanEnd) {
+        mKeyboardSwitcher.onTranslationInputChanged();
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
                 composingSpanStart, composingSpanEnd);
         if (DebugFlags.DEBUG_ENABLED) {
@@ -1691,7 +1696,8 @@ public class LatinIME extends InputMethodService implements
         }
 
         final int inputHeight = mInputView.getHeight();
-        final int stripHeight = mKeyboardSwitcher.isShowingStripContainer() ? mKeyboardSwitcher.getStripContainer().getHeight() : 0;
+        final int stripHeight = mKeyboardSwitcher.isShowingStripContainer()
+                ? mKeyboardSwitcher.getStripContainer().getHeight() : mKeyboardSwitcher.getTranslationHeight();
         final int persistentEmojiRowHeight = mKeyboardSwitcher.isShowingPersistentEmojiRow() ? mKeyboardSwitcher.getPersistentEmojiRowHeight() : 0;
 
         int keyboardHeight = 0;
@@ -1901,6 +1907,7 @@ public class LatinIME extends InputMethodService implements
     // completely replace #onCodeInput.
     public void onEvent(@NonNull final Event event) {
         if (event.getKeyCode() == KeyCode.ALPHA) {
+            mKeyboardSwitcher.closeTranslation();
             final KeyboardSwitcher switcher = KeyboardSwitcher.getInstance();
             if (switcher.isShowingEmojiPalettes() || switcher.isShowingKlipyPalettes()
                     || switcher.isShowingClipboardHistory() || switcher.isShowingAiWritingTools()) {
@@ -1913,6 +1920,10 @@ public class LatinIME extends InputMethodService implements
         }
         if (event.getKeyCode() == KeyCode.TOGGLE_FLOATING_MODE) {
             KeyboardSwitcher.getInstance().toggleFloatingMode();
+            return;
+        }
+        if (event.getKeyCode() == KeyCode.TRANSLATE) {
+            mKeyboardSwitcher.setTranslateKeyboard();
             return;
         }
         if (event.getKeyCode() == KeyCode.AI_TOOLS || event.getKeyCode() == -214) {
@@ -1944,6 +1955,7 @@ public class LatinIME extends InputMethodService implements
                 mKeyboardSwitcher.getCurrentKeyboardScript(), mHandler);
         updateStateAfterInputTransaction(completeInputTransaction);
         mKeyboardSwitcher.onEvent(event, getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+        mKeyboardSwitcher.onTranslationInputChanged();
     }
 
     public void onTextInput(final String rawText) {
@@ -1955,6 +1967,7 @@ public class LatinIME extends InputMethodService implements
         mInputLogic.restartSuggestionsOnWordTouchedByCursor(mSettings.getCurrent(),
                 mKeyboardSwitcher.getCurrentKeyboardScript());
         mKeyboardSwitcher.onEvent(event, getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+        mKeyboardSwitcher.onTranslationInputChanged();
     }
 
     public void onStartBatchInput() {

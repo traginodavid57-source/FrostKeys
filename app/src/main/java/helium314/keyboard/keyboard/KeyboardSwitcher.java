@@ -47,6 +47,9 @@ import helium314.keyboard.keyboard.KeyboardTypeface;
 import helium314.keyboard.keyboard.clipboard.ClipboardHistoryView;
 import helium314.keyboard.keyboard.emoji.EmojiPalettesView;
 import helium314.keyboard.keyboard.internal.AiWritingToolsView;
+import helium314.keyboard.latin.translation.BergamotBridge;
+import helium314.keyboard.latin.translation.TranslationStrip;
+import helium314.keyboard.latin.translation.TranslationStripKt;
 import helium314.keyboard.keyboard.internal.KeyboardState;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.keyboard.internal.keyboard_parser.EmojiParserKt;
@@ -90,6 +93,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     private FrameLayout mStripContainer;
     private ClipboardHistoryView mClipboardHistoryView;
     private AiWritingToolsView mAiWritingToolsView;
+    private TranslationStrip mTranslation;
     private AccessPointMenuView mAccessPointMenuView;
     private TextView mFakeToastView;
     private HorizontalScrollView mPersistentEmojiRowScroll;
@@ -292,6 +296,9 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     }
 
     private void transitionToPanel(final View targetPanel, final Runnable action) {
+        if (mTranslation != null && targetPanel != mKeyboardView && targetPanel != mTranslation.getView()) {
+            closeTranslation();
+        }
         if (mKeyboardView == null || targetPanel == null) {
             action.run();
             return;
@@ -1072,7 +1079,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         final boolean emojiSearchActive = mEmojiPalettesView != null && mEmojiPalettesView.isSearchMode();
         final int stripVisibility = (klipySearchActive || emojiSearchActive) ? View.GONE
                 : (mLatinIME.hasSuggestionStripView() ? View.VISIBLE : View.GONE);
-        mStripContainer.setVisibility(stripVisibility);
+        mStripContainer.setVisibility(mTranslation == null ? stripVisibility : View.GONE);
         PointerTracker.switchTo(mKeyboardView);
         mKeyboardView.setVisibility(visibility);
         // The visibility of {@link #mKeyboardView} must be aligned with {@link
@@ -1205,15 +1212,49 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     }
 
     @Override
-    public void setAiToolsKeyboard() {
-        setAiToolsKeyboard(null);
+    public void setTranslateKeyboard() {
+        if (mTranslation != null) {
+            closeTranslation();
+            return;
+        }
+        if (mKeyboardView == null || mLatinIME.getCurrentInputConnection() == null) return;
+        if (!TranslationStripKt.canTranslate(mLatinIME.getCurrentInputEditorInfo(), Settings.getValues().mIncognitoModeEnabled)) {
+            showFakeToast(mLatinIME.getString(R.string.translation_private), 2000);
+            return;
+        }
+        if (!BergamotBridge.INSTANCE.getAvailable()) {
+            showFakeToast(mLatinIME.getString(R.string.translation_unsupported), 2000);
+            return;
+        }
+        resetKeyboardStateToAlphabet(mLatinIME.getCurrentAutoCapsState(), mLatinIME.getCurrentRecapitalizeState());
+        setAlphabetKeyboard();
+        mTranslation = new TranslationStrip(mLatinIME, this::closeTranslation);
+        final ViewGroup frame = (ViewGroup) mMainKeyboardFrame;
+        final View strip = mTranslation.getView();
+        transitionToPanel(strip, () -> {
+            mStripContainer.setVisibility(View.GONE);
+            frame.addView(strip, frame.indexOfChild(mStripContainer) + 1);
+        });
+    }
+
+    public void closeTranslation() {
+        if (mTranslation == null) return;
+        mTranslation.dispose();
+        ((ViewGroup) mMainKeyboardFrame).removeView(mTranslation.getView());
+        mTranslation = null;
+        mStripContainer.setVisibility(mLatinIME.hasSuggestionStripView() ? View.VISIBLE : View.GONE);
+    }
+
+    public void onTranslationInputChanged() {
+        if (mTranslation != null) mTranslation.changed();
+    }
+
+    public int getTranslationHeight() {
+        return mTranslation == null ? 0 : mTranslation.getView().getHeight();
     }
 
     @Override
-    public void setAiToolsKeyboard(String selectedTool) {
-        if (DEBUG_ACTION) {
-            Log.d(TAG, "setAiToolsKeyboard selectedTool=" + selectedTool);
-        }
+    public void setAiToolsKeyboard() {
         transitionToPanel(mAiWritingToolsView, new Runnable() {
             @Override
             public void run() {
@@ -1228,9 +1269,6 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                             android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
                     mAiWritingToolsView.setLayoutParams(lp);
                     mAiWritingToolsView.onOpen(mLatinIME.getCurrentInputConnection());
-                    if (selectedTool != null) {
-                        mAiWritingToolsView.selectTool(selectedTool);
-                    }
                     mAiWritingToolsView.setVisibility(View.VISIBLE);
                 }
                 mStripContainer.setVisibility(View.GONE);
@@ -1454,7 +1492,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
             } else if (toggleState == KeyboardSwitchState.AI_TOOLS) {
                 setAiToolsKeyboard();
             } else if (toggleState == KeyboardSwitchState.TRANSLATE) {
-                setAiToolsKeyboard("Translate");
+                setTranslateKeyboard();
             } else if (toggleState == KeyboardSwitchState.KLIPY) {
                 setKlipyKeyboard();
             } else if (toggleState == KeyboardSwitchState.ACCESS_POINT) {
@@ -1813,6 +1851,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     }
 
     public void deallocateMemory() {
+        closeTranslation();
         if (mKeyboardView != null) {
             mKeyboardView.cancelAllOngoingEvents();
             mKeyboardView.deallocateMemory();
@@ -1839,6 +1878,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
 
     @SuppressLint("InflateParams")
     public View onCreateInputView(@NonNull Context displayContext, final boolean isHardwareAcceleratedDrawingEnabled) {
+        closeTranslation();
         if (mKeyboardView != null) {
             mKeyboardView.closing();
         }
@@ -2156,6 +2196,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
             mAccessPointMenuView.updateThemeColors(colors);
         }
 
+        if (mTranslation != null) mTranslation.updateColors(colors);
         // Update AiWritingToolsView keys
         if (mAiWritingToolsView != null) {
             mAiWritingToolsView.updateThemeColors(colors);

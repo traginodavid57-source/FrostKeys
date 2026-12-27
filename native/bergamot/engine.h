@@ -14,8 +14,8 @@ enum EngineError {
 };
 
 // Initializes the shared service and loads the model once. Idempotent:
-// a second call with the same modelDir returns kOk without reloading.
-int EngineInit(const std::string &modelDir, int cpuThreads);
+// a second call with the same modelDir and pair returns kOk without reloading.
+int EngineInit(const std::string &modelDir, const std::string &pair, int cpuThreads);
 
 // Blocks until translation completes. Returns kOk and fills |out|, or an
 // EngineError. Never called on the main thread by the caller.
@@ -26,7 +26,7 @@ int EngineTranslate(const std::string &text, const std::string &languagePair, st
 // waiter is released and its result is discarded.
 void EngineCancel();
 
-// Tears down service and model. Call exactly once, before the process dies.
+// Tears down service and model. Safe to call repeatedly.
 void EngineRelease();
 
 bool EngineIsReady();

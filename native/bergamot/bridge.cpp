@@ -107,13 +107,13 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *) {
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_helium314_keyboard_latin_translation_BergamotBridge_nativeInit(JNIEnv *env, jclass, jstring modelDir,
+Java_helium314_keyboard_latin_translation_BergamotBridge_nativeInit(JNIEnv *env, jclass, jstring modelDir, jstring pair,
                                                                     jint cpuThreads) {
-  if (!modelDir) {
+  if (!modelDir || !pair) {
     Throw(env, g_illegal_state, "modelDir is null");
     return frostkeys::kNotReady;
   }
-  return frostkeys::EngineInit(ToUtf8(env, modelDir), cpuThreads);
+  return frostkeys::EngineInit(ToUtf8(env, modelDir), ToUtf8(env, pair), cpuThreads);
 }
 
 extern "C" JNIEXPORT jstring JNICALL
