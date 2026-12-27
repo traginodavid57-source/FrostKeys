@@ -176,7 +176,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                 detected = from
                 val path = route(catalog.keys, from, target).map { catalog.getValue(it) }
                 if (path.isEmpty() || path.any { !it.status.value.installed }) return@LaunchedEffect
-                val translated = OfflineTranslator.translate(text, path)
+                val translated = OfflineTranslator.translate(normalizeTranslationInput(text, from), path)
                 if (translated.isBlank()) {
                     message = R.string.translation_error
                 } else if (readText() == text) {
@@ -358,4 +358,19 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
             }
         }
     }
+}
+
+private fun normalizeTranslationInput(text: String, language: String): String {
+    if (language != "pt") return text
+    val abbreviations = mapOf(
+        "vc" to "você", "vcs" to "vocês", "tbm" to "também",
+        "hj" to "hoje", "agr" to "agora", "msg" to "mensagem",
+        "vdd" to "verdade", "blz" to "beleza"
+    )
+    return Regex("(?<![\\p{L}\\p{N}_])(?:vc|vcs|tbm|hj|agr|msg|vdd|blz)(?![\\p{L}\\p{N}_])", RegexOption.IGNORE_CASE)
+        .replace(text) { match ->
+            val replacement = abbreviations.getValue(match.value.lowercase(Locale.ROOT))
+            if (match.value.first().isUpperCase()) replacement.replaceFirstChar { it.uppercaseChar() }
+            else replacement
+        }
 }
