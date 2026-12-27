@@ -5,7 +5,10 @@ import android.content.Intent
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
-import android.widget.Toast
+import com.optimaize.langdetect.LanguageDetectorBuilder
+import com.optimaize.langdetect.i18n.LdLocale
+import com.optimaize.langdetect.ngram.NgramExtractors
+import com.optimaize.langdetect.profiles.LanguageProfileReader
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -30,7 +33,9 @@ import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.settings.SettingsDestination
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 internal fun canTranslate(info: EditorInfo?, incognito: Boolean): Boolean {
@@ -56,6 +61,20 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
     private var active = true
     private val connection = ime.currentInputConnection
     private val prefs = ime.prefs()
+    private val detector by lazy {
+        val codes = TranslationModels.catalog(ime).values.map { it.source }.distinct()
+        val locales = codes.map { LdLocale.fromString(if (it == "nb") "no" else it) }
+        LanguageDetectorBuilder.create(NgramExtractors.standard())
+            .withProfiles(LanguageProfileReader().readBuiltIn(locales))
+            .minimalConfidence(0.9)
+            .build()
+    }
+
+    private suspend fun detect(text: String): String? = withContext(Dispatchers.Default) {
+        if (text.count { it.isLetter() } < 12) return@withContext null
+        val language = detector.detect(text).orNull()?.language
+        if (language == "no") "nb" else language
+    }
 
     init {
         view.setContent {
@@ -104,17 +123,21 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
         }
         var source by remember { mutableStateOf("en") }
         var target by remember { mutableStateOf("pt") }
+        var detected by remember { mutableStateOf<String?>(null) }
+        val automatic = source == "auto"
+        val origin = if (automatic) detected else source
         var live by remember { mutableStateOf(prefs.getBoolean("translation_live", false)) }
-        val steps = route(catalog.keys, source, target).map { catalog.getValue(it) }
+        val steps = route(catalog.keys, origin.orEmpty(), target).map { catalog.getValue(it) }
         val states = steps.map { it.status.collectAsState().value }
         val missing = steps.zip(states).firstOrNull { !it.second.installed }?.first
         var message by remember { mutableIntStateOf(R.string.translation_prompt) }
 
-        LaunchedEffect(revision, steps, states.map { it.installed }, live, requested) {
+        LaunchedEffect(revision, source, target, live, requested, states.map { it.installed }.all { it }) {
             preview = ""
             original = ""
             message = R.string.translation_prompt
-            if (steps.isEmpty() || missing != null || (!live && !requested)) return@LaunchedEffect
+            if (automatic) detected = null
+            if (!live && !requested) return@LaunchedEffect
             delay(400)
             val text = readText()
             if (text.isNullOrBlank()) return@LaunchedEffect
@@ -124,7 +147,15 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
             }
             message = R.string.translation_wait
             try {
-                val translated = OfflineTranslator.translate(text, steps)
+                val from = if (automatic) detect(text) else source
+                if (from == null) {
+                    message = R.string.translation_uncertain
+                    return@LaunchedEffect
+                }
+                detected = from
+                val path = route(catalog.keys, from, target).map { catalog.getValue(it) }
+                if (path.isEmpty() || path.any { !it.status.value.installed }) return@LaunchedEffect
+                val translated = OfflineTranslator.translate(text, path)
                 if (translated.isBlank()) {
                     message = R.string.translation_error
                 } else if (readText() == text) {
@@ -144,18 +175,22 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                 TextButton(onClick = close::run, modifier = Modifier.semantics { contentDescription = description }) {
                     Text("×", style = MaterialTheme.typography.titleLarge)
                 }
-                Language(source, languages, locale, R.string.translation_source, Modifier.weight(1f)) {
+                Language(source, listOf("auto") + languages, locale, R.string.translation_source, Modifier.weight(1f)) {
                     source = it
                     changed()
                     requested = true
                 }
                 val swap = stringResource(R.string.translation_swap)
                 TextButton(onClick = {
-                    source = target.also { target = source }
+                    val oldTarget = target
+                    target = origin ?: return@TextButton
+                    source = oldTarget
                     changed()
                     requested = true
-                }, modifier = Modifier.semantics { contentDescription = swap }) { Text("⇄") }
-                Language(target, languages, locale, R.string.translation_target, Modifier.weight(1f)) {
+                }, enabled = origin != null && route(catalog.keys, target, origin).isNotEmpty(),
+                    modifier = Modifier.semantics { contentDescription = swap }) { Text("⇄") }
+                Language(target, languages.filter { code -> catalog.values.any { it.target == code } },
+                    locale, R.string.translation_target, Modifier.weight(1f)) {
                     target = it
                     changed()
                     requested = true
@@ -164,21 +199,28 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val missingState = missing?.status?.value
                 val text = when {
-                    steps.isEmpty() -> stringResource(R.string.translation_no_pair)
+                    origin != null && steps.isEmpty() -> stringResource(R.string.translation_no_pair)
                     missingState?.busy == true -> missingState.progress?.let { "$it%" } ?: "…"
                     missing != null -> stringResource(R.string.translation_missing, missing.label(locale))
                     preview.isNotEmpty() -> preview
                     else -> stringResource(message)
                 }
                 Column(Modifier.weight(1f).heightIn(max = 74.dp).verticalScroll(rememberScrollState())) {
-                    if (steps.size == 2) Text(stringResource(R.string.translation_via), style = MaterialTheme.typography.labelSmall)
+                    if (automatic && origin != null) {
+                        Text(languageName(origin, locale), style = MaterialTheme.typography.labelSmall)
+                    }
+                    if (steps.size == 2) {
+                        Text(stringResource(R.string.translation_via), style = MaterialTheme.typography.labelSmall)
+                    }
                     Text(text, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
                 }
                 if (missing != null) {
                     FilledTonalButton(onClick = {
                         val destination = SettingsDestination.TranslationPackages
                         ime.startActivity(Intent(ime, SettingsActivity::class.java)
-                            .putExtra(destination, destination).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            .putExtra(destination, destination)
+                            .putExtra("translation_pairs", steps.map { it.pair }.toTypedArray())
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     }) { Text(stringResource(R.string.translation_packages)) }
                 } else {
                     FilterChip(selected = live, onClick = {
@@ -187,13 +229,13 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                     }, label = { Text(stringResource(R.string.translation_live)) })
                     Spacer(Modifier.width(4.dp))
                     if (preview.isEmpty()) {
-                        Button(enabled = steps.isNotEmpty(), onClick = {
-                            revision++
+                        Button(enabled = automatic || steps.isNotEmpty(), onClick = {
+                            changed()
                             requested = true
                         }) { Text(stringResource(R.string.translate)) }
                     } else {
                         Button(onClick = {
-                            if (readText() == original && connection?.commitText(preview, 1) == true) close.run()
+                            if (preview.isNotEmpty() && readText() == original && connection?.commitText(preview, 1) == true) close.run()
                             else changed()
                         }) { Text(stringResource(R.string.translation_insert)) }
                     }
@@ -213,13 +255,14 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
     ) {
         var expanded by remember { mutableStateOf(false) }
         val label = stringResource(description)
+        val auto = stringResource(R.string.translation_auto)
         Box(modifier) {
             TextButton(onClick = { expanded = true }, modifier = Modifier.semantics { contentDescription = label }) {
-                Text(languageName(code, locale), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (code == "auto") auto else languageName(code, locale), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
                 languages.forEach { language ->
-                    DropdownMenuItem(text = { Text(languageName(language, locale)) }, onClick = {
+                    DropdownMenuItem(text = { Text(if (language == "auto") auto else languageName(language, locale)) }, onClick = {
                         expanded = false
                         select(language)
                     })

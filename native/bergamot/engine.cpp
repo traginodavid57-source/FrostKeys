@@ -5,6 +5,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <memory>
+#include <map>
 #include <mutex>
 #include <sstream>
 #include <stdexcept>
@@ -22,10 +23,11 @@ using marian::bergamot::TranslationModel;
 
 std::mutex g_lifecycle;
 std::unique_ptr<AsyncService> g_service;
-std::shared_ptr<TranslationModel> g_model;
-std::string g_model_dir;
+// Keep only the active route: one direct model or two legs through English.
+std::map<std::string, std::shared_ptr<TranslationModel>> g_models;
 
 std::string g_pair;
+std::string g_model_dir;
 
 // Shared between the waiter and marian's callback thread. Kept alive by the
 // lambda marian captures, so abandoning the wait can never dangle it.
@@ -56,9 +58,9 @@ bool FileExists(const std::string &path) {
 // Builds the marian config. The model's architecture is embedded in the .bin,
 // so only runtime options are needed here.
 std::string BuildConfig(const std::string &modelDir) {
-  const std::string model = modelDir + "/model";
-  const std::string lex = modelDir + "/lex";
-  const std::string vocab = modelDir + "/vocab";
+  const std::string model = modelDir + "/model.bin";
+  const std::string lex = modelDir + "/lex.bin";
+  const std::string vocab = modelDir + "/vocab.spm";
 
   std::ostringstream y;
   y << "models:\n"
@@ -81,7 +83,7 @@ std::string BuildConfig(const std::string &modelDir) {
 }
 
 void ThrowIfMissing(const std::string &modelDir) {
-  for (const char *f : {"model", "lex", "vocab"}) {
+  for (const char *f : {"model.bin", "lex.bin", "vocab.spm"}) {
     if (!FileExists(modelDir + "/" + f)) throw std::runtime_error(std::string("model file missing: ") + f);
   }
 }
@@ -90,7 +92,11 @@ void ThrowIfMissing(const std::string &modelDir) {
 
 int EngineInit(const std::string &modelDir, const std::string &pair, int cpuThreads) {
   std::lock_guard<std::mutex> lock(g_lifecycle);
-  if (g_service && g_model && g_model_dir == modelDir && g_pair == pair) return kOk;  // idempotent
+  if (g_models.count(modelDir)) {
+    g_pair = pair;
+    g_model_dir = modelDir;
+    return kOk;
+  }
 
   try {
     ThrowIfMissing(modelDir);
@@ -99,46 +105,46 @@ int EngineInit(const std::string &modelDir, const std::string &pair, int cpuThre
   }
 
   try {
-    CancelLocked();
-    g_service.reset();
-    g_model.reset();
-
-    AsyncService::Config cfg;
-    cfg.numWorkers = cpuThreads > 0 ? static_cast<size_t>(cpuThreads) : 1;
-    cfg.cacheSize = 0;  // keyboard requests are short and rarely repeated
-    g_service = std::make_unique<AsyncService>(cfg);
+    if (g_models.size() == 2) {
+      CancelLocked();
+      g_service.reset();
+      g_models.clear();
+    }
+    if (!g_service) {
+      AsyncService::Config cfg;
+      cfg.numWorkers = cpuThreads > 0 ? static_cast<size_t>(cpuThreads) : 1;
+      cfg.cacheSize = 0;
+      g_service = std::make_unique<AsyncService>(cfg);
+    }
 
     auto options = marian::bergamot::parseOptionsFromString(BuildConfig(modelDir), /*validate=*/true);
-    g_model = g_service->createCompatibleModel(options);
-    g_model_dir = modelDir;
+    g_models[modelDir] = g_service->createCompatibleModel(options);
     g_pair = pair;
+    g_model_dir = modelDir;
     return kOk;
   } catch (const std::exception &) {
     g_service.reset();
-    g_model.reset();
-    g_model_dir.clear();
+    g_models.clear();
+    g_pair.clear();
     return kNativeFailure;
   }
 }
 
 int EngineTranslate(const std::string &text, const std::string &languagePair, std::string &out) {
-
-  if (text.empty()) {
-    out.clear();
-    return kOk;
-  }
-
   auto result = std::make_shared<Result>();
   try {
     std::lock_guard<std::mutex> lock(g_lifecycle);
-    if (!g_service || !g_model || languagePair != g_pair) return kNotReady;
-    if (!g_pending.expired()) return kNotReady;
+    if (!g_service || g_models.empty() || languagePair != g_pair) return kNotReady;
+    if (text.empty()) {
+      out.clear();
+      return kOk;
+    }
     g_pending = result;
     ResponseOptions opts;
     opts.qualityScores = false;
     opts.alignment = false;
     opts.HTML = false;
-    g_service->translate(g_model, std::string(text), [weak = std::weak_ptr<Result>(result)](Response r) {
+    g_service->translate(g_models.at(g_model_dir), std::string(text), [weak = std::weak_ptr<Result>(result)](Response r) {
       auto result = weak.lock();
       if (!result) return;
       {
@@ -176,14 +182,14 @@ void EngineRelease() {
   std::lock_guard<std::mutex> lock(g_lifecycle);
   CancelLocked();
   g_service.reset();
-  g_model.reset();
+  g_models.clear();
   g_model_dir.clear();
   g_pair.clear();
 }
 
 bool EngineIsReady() {
   std::lock_guard<std::mutex> lock(g_lifecycle);
-  return g_service && g_model;
+  return g_service && !g_models.empty();
 }
 
 const char *EngineVersion() { return "frostkeys-bergamot-2 (bergamot 9271618, marian 2781d73)"; }

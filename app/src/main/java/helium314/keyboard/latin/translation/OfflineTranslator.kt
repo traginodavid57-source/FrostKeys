@@ -13,22 +13,26 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 internal object OfflineTranslator {
-    private var loaded: File? = null
+    private val loaded = mutableSetOf<File>()
 
     suspend fun translate(text: String, steps: List<TranslationModels.ModelPackage>): String = withContext(Dispatchers.IO) {
         TranslationModels.engineLock.withLock {
             require(steps.isNotEmpty())
+            val route = steps.map { it.directory }
+            if (loaded.any { it !in route }) releaseModels()
             var result = text
             for (step in steps) {
                 ensureActive()
                 check(step.status.value.installed)
-                if (loaded != step.directory) {
-                    unload(loaded)
+                if (step.directory !in loaded) {
                     step.verify()
                     ensureActive()
-                    check(BergamotBridge.init(step.directory.path, step.direction, 1) == BergamotBridge.OK)
-                    loaded = step.directory
                 }
+                if (BergamotBridge.init(step.directory.path, step.direction, 1) != BergamotBridge.OK) {
+                    releaseModels()
+                    error("Model initialization failed")
+                }
+                loaded.add(step.directory)
                 ensureActive()
                 result = suspendCancellableCoroutine { continuation ->
                     continuation.invokeOnCancellation { BergamotBridge.cancel() }
@@ -44,15 +48,19 @@ internal object OfflineTranslator {
     }
 
     // Called under engineLock, including before replacing or removing a package.
-    fun unload(directory: File?) {
-        if (loaded == null || loaded != directory) return
+    fun unload(directory: File) {
+        if (directory in loaded) releaseModels()
+    }
+
+    private fun releaseModels() {
+        if (loaded.isEmpty()) return
         BergamotBridge.release()
-        loaded = null
+        loaded.clear()
     }
 
     fun release() {
         CoroutineScope(Dispatchers.IO).launch {
-            TranslationModels.engineLock.withLock { unload(loaded) }
+            TranslationModels.engineLock.withLock { releaseModels() }
         }
     }
 }

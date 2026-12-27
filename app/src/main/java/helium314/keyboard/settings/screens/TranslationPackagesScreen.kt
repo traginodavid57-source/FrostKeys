@@ -16,12 +16,17 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.translation.MODEL_VERSION
 import helium314.keyboard.latin.translation.TranslationModels
 import helium314.keyboard.settings.SearchScreen
+import helium314.keyboard.settings.SettingsActivity
+import helium314.keyboard.latin.utils.getActivity
 import helium314.keyboard.settings.dialogs.ConfirmationDialog
 
 @Composable
 fun TranslationPackagesScreen(onClickBack: () -> Unit) {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
+    val requested = remember {
+        (context.getActivity() as? SettingsActivity)?.intent?.getStringArrayExtra("translation_pairs").orEmpty()
+    }
     val packages = remember { TranslationModels.catalog(context).values.toList() }
     val states = packages.associateWith { it.status.collectAsState().value }
     val total = states.values.sumOf { it.bytes }
@@ -35,7 +40,8 @@ fun TranslationPackagesScreen(onClickBack: () -> Unit) {
             val search = query.trim()
             val matches = packages.filter {
                 it.label(locale).contains(search, ignoreCase = true) || it.direction.contains(search, ignoreCase = true)
-            }.sortedWith(compareByDescending<TranslationModels.ModelPackage> { states.getValue(it).installed }
+            }.sortedWith(compareByDescending<TranslationModels.ModelPackage> { it.pair in requested }
+                .thenByDescending { states.getValue(it).installed }
                 .thenBy { it.label(locale) })
             listOf(null) + matches
         },

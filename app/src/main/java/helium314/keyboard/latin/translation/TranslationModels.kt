@@ -7,9 +7,7 @@ import helium314.keyboard.latin.cloud.CloudManager
 import helium314.keyboard.latin.utils.prefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -23,7 +21,6 @@ import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
 import java.util.Locale
-import kotlin.coroutines.coroutineContext
 
 internal const val MODEL_VERSION = "0.3.3"
 private const val BASE_URL = "https://storage.googleapis.com/bergamot-models-sandbox/$MODEL_VERSION"
@@ -40,6 +37,8 @@ internal fun route(pairs: Set<String>, source: String, target: String): List<Str
 }
 
 internal data class ModelFile(val key: String, val name: String, val size: Long, val hash: String) {
+    val localName = key + if (key == "vocab") ".spm" else ".bin"
+
     fun verify(input: InputStream, destination: File? = null, progress: (Long) -> Unit = {}) {
         val digest = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(64 * 1024)
@@ -94,6 +93,7 @@ internal object TranslationModels {
         root: File,
         val pair: String,
         private val files: List<ModelFile>,
+        private val client: Call.Factory = CloudManager.client,
     ) {
         val source = pair.take(2)
         val target = pair.takeLast(2)
@@ -104,12 +104,15 @@ internal object TranslationModels {
         private val backup = File(root, "$pair.previous")
         private val state = MutableStateFlow(PackageStatus(busy = true))
         val status = state.asStateFlow()
-        private var job: Job? = null
+        @Volatile private var cancelled = false
         @Volatile private var call: Call? = null
 
         init {
-            job = scope.launch {
-                if (backup.exists() && !directory.exists()) backup.renameTo(directory)
+            scope.launch {
+                if (backup.exists() && !directory.exists() && !backup.renameTo(directory)) {
+                    state.value = PackageStatus(bytes = backup.listFiles()?.sumOf { it.length() } ?: 0L, failed = true)
+                    return@launch
+                }
                 if (directory.exists()) backup.deleteRecursively()
                 staging.deleteRecursively()
                 state.value = inspect()
@@ -120,13 +123,13 @@ internal object TranslationModels {
 
         private fun inspect(): PackageStatus {
             val bytes = directory.listFiles()?.sumOf { it.length() } ?: 0L
-            val installed = files.all { File(directory, it.key).length() == it.size }
+            val installed = files.all { File(directory, it.localName).length() == it.size }
             return PackageStatus(installed, bytes, failed = bytes > 0 && !installed)
         }
 
         fun verify() {
             try {
-                files.forEach { file -> File(directory, file.key).inputStream().use { file.verify(it) } }
+                files.forEach { file -> File(directory, file.localName).inputStream().use { file.verify(it) } }
             } catch (error: IOException) {
                 state.value = inspect().copy(installed = false, failed = true)
                 throw error
@@ -135,7 +138,8 @@ internal object TranslationModels {
 
         @Synchronized
         fun cancel() {
-            job?.cancel()
+            if (state.value.progress == null) return
+            cancelled = true
             call?.cancel()
         }
 
@@ -143,7 +147,7 @@ internal object TranslationModels {
         fun delete() {
             if (state.value.busy) return
             state.value = state.value.copy(busy = true)
-            job = scope.launch {
+            scope.launch {
                 engineLock.withLock {
                     OfflineTranslator.unload(directory)
                     val removed = directory.deleteRecursively() && backup.deleteRecursively()
@@ -155,31 +159,34 @@ internal object TranslationModels {
         @Synchronized
         fun download() {
             if (state.value.busy || !networkAllowed(app)) return
+            cancelled = false
             val original = state.value
             state.value = original.copy(busy = true, progress = 0, failed = false)
-            job = scope.launch {
+            scope.launch {
                 val prefs = app.prefs()
                 val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
                     if (key == CloudManager.PREF_ENABLE_CLOUD_FEATURES && !networkAllowed(app)) cancel()
                 }
                 prefs.registerOnSharedPreferenceChangeListener(listener)
+                var installed = false
                 var failed = false
                 try {
+                    if (staging.exists() && !staging.deleteRecursively()) throw IOException()
                     if (!staging.mkdirs()) throw IOException()
                     var completed = 0L
                     for (file in files) {
-                        ensureActive()
+                        if (cancelled) throw IOException()
                         val request = Request.Builder().url("$BASE_URL/$pair/${file.name}").build()
-                        val transfer = CloudManager.client.newCall(request)
+                        val transfer = client.newCall(request)
                         call = transfer
                         if (!networkAllowed(app)) throw IOException()
-                        ensureActive()
+                        if (cancelled) throw IOException()
                         transfer.execute().use { response ->
                             if (!response.isSuccessful) throw IOException()
                             val body = response.body ?: throw IOException()
                             body.byteStream().use { input ->
-                                file.verify(input, File(staging, file.key)) { received ->
-                                    ensureActive()
+                                file.verify(input, File(staging, file.localName)) { received ->
+                                    if (cancelled) throw IOException()
                                     val percent = ((completed + received) * 100 / size).toInt()
                                     if (percent != state.value.progress) state.value = state.value.copy(progress = percent)
                                 }
@@ -188,22 +195,25 @@ internal object TranslationModels {
                         completed += file.size
                     }
                     engineLock.withLock {
-                        ensureActive()
+                        if (cancelled) throw IOException()
                         OfflineTranslator.unload(directory)
+                        if (backup.exists() && !directory.exists() && !backup.renameTo(directory)) throw IOException()
+                        if (backup.exists() && !backup.deleteRecursively()) throw IOException()
                         if (directory.exists() && !directory.renameTo(backup)) throw IOException()
                         if (!staging.renameTo(directory)) {
                             backup.renameTo(directory)
                             throw IOException()
                         }
                         backup.deleteRecursively()
+                        installed = true
                     }
                 } catch (_: IOException) {
-                    failed = coroutineContext[Job]?.isCancelled != true
+                    failed = !cancelled
                 } finally {
                     call = null
                     prefs.unregisterOnSharedPreferenceChangeListener(listener)
                     staging.deleteRecursively()
-                    state.value = if (failed || coroutineContext[Job]?.isCancelled == true) {
+                    state.value = if (!installed) {
                         original.copy(failed = failed || original.failed)
                     } else inspect()
                 }

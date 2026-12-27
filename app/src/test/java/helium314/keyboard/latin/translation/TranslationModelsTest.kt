@@ -1,9 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.translation
 
+import android.content.Context
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import androidx.test.core.app.ApplicationProvider
+import helium314.keyboard.latin.cloud.CloudManager
+import helium314.keyboard.latin.utils.prefs
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.IOException
@@ -15,6 +27,54 @@ import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 class TranslationModelsTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    @Test
+    fun packageLifecycleKeepsVerifiedFilesAfterFailureOrCancellation() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = app.prefs()
+        val key = CloudManager.PREF_ENABLE_CLOUD_FEATURES
+        val original = prefs.getBoolean(key, false)
+        val file = ModelFile("lex", "test", 3, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+        var data = "abd"
+        var cancel = false
+        lateinit var model: TranslationModels.ModelPackage
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            if (cancel) model.cancel()
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(200).message("OK").body(data.toResponseBody()).build()
+        }.build()
+        model = TranslationModels.ModelPackage(app, folder.root, "enpt", listOf(file), client)
+        suspend fun idle() = withTimeout(5000) { model.status.first { !it.busy } }
+        try {
+            idle()
+            prefs.edit().putBoolean(key, false).commit()
+            model.download()
+            assertFalse(model.status.value.busy)
+            prefs.edit().putBoolean(key, true).commit()
+            model.download()
+            assertTrue(idle().failed)
+            assertFalse(model.directory.exists())
+            data = "abc"
+            model.download()
+            assertTrue(idle().installed)
+            model.verify()
+            data = "abd"
+            model.download()
+            assertTrue(idle().failed)
+            model.verify()
+            cancel = true
+            model.download()
+            assertTrue(idle().installed)
+            model.verify()
+            model.delete()
+            assertEquals(0L, idle().bytes)
+            assertFalse(model.directory.exists())
+        } finally {
+            prefs.edit().putBoolean(key, original).commit()
+        }
+    }
+
     @Test
     fun routesUseOnlyAvailableDirections() {
         val models = TranslationModels.catalog(ApplicationProvider.getApplicationContext())

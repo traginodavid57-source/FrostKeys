@@ -531,6 +531,8 @@
     <string name="translation_delete">Excluir %1$s?</string>
     <string name="translation_unsupported">A tradução offline requer um aparelho ARM64.</string>
     <string name="translation_private">A tradução está desativada em campos sensíveis.</string>
+    <string name="translation_auto">Detectar</string>
+    <string name="translation_uncertain">Escolha o idioma de origem.</string>
     <string name="translation_source">Idioma de origem</string>
     <string name="translation_target">Idioma de destino</string>
     <string name="translation_swap">Inverter idiomas</string>

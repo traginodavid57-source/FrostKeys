@@ -127,6 +127,7 @@ android {
     ndkVersion = "28.0.13004108"
 
     packaging {
+        resources.excludes.add("languages.shorttext/**")
         jniLibs {
             useLegacyPackaging = false
             pickFirsts.add("**/libsharpyuv.so")
@@ -193,6 +194,7 @@ dependencies {
     implementation("sh.calvin.reorderable:reorderable:3.1.0") // for easier re-ordering
     implementation("com.github.skydoves:colorpicker-compose:1.1.3") // for user-defined colors
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.optimaize.languagedetector:language-detector:0.6")
     implementation("io.coil-kt:coil:2.7.0")
     implementation("io.coil-kt:coil-gif:2.7.0")
     implementation("com.aureusapps.android:webp-android:1.1.2")

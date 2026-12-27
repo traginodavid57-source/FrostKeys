@@ -15,6 +15,7 @@ enum EngineError {
 
 // Initializes the shared service and loads the model once. Idempotent:
 // a second call with the same modelDir and pair returns kOk without reloading.
+// The active route can reuse up to two models for English pivoting.
 int EngineInit(const std::string &modelDir, const std::string &pair, int cpuThreads);
 
 // Blocks until translation completes. Returns kOk and fills |out|, or an

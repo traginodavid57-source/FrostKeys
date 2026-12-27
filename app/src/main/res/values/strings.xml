@@ -77,6 +77,8 @@
     <string name="translation_delete">Delete %1$s?</string>
     <string name="translation_unsupported">Offline translation requires an ARM64 device.</string>
     <string name="translation_private">Translation is disabled in sensitive fields.</string>
+    <string name="translation_auto">Detect</string>
+    <string name="translation_uncertain">Choose the source language.</string>
     <string name="translation_source">Source language</string>
     <string name="translation_target">Target language</string>
     <string name="translation_swap">Swap languages</string>
