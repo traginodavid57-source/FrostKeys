@@ -268,13 +268,19 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
             TextButton(onClick = { expanded = true }, modifier = Modifier.semantics { contentDescription = label }) {
                 Text(if (code == "auto") auto else languageName(code, locale), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            DropdownMenu(expanded, onDismissRequest = { expanded = false },
-                properties = PopupProperties(focusable = false)) {
-                languages.forEach { language ->
-                    DropdownMenuItem(text = { Text(if (language == "auto") auto else languageName(language, locale)) }, onClick = {
-                        expanded = false
-                        select(language)
-                    })
+            MaterialTheme(colorScheme = lightColorScheme()) {
+                DropdownMenu(expanded, onDismissRequest = { expanded = false },
+                    modifier = Modifier.heightIn(max = 320.dp),
+                    properties = PopupProperties(focusable = false)) {
+                    languages.forEach { language ->
+                        DropdownMenuItem(text = {
+                            Text(if (language == "auto") auto else languageName(language, locale),
+                                color = MaterialTheme.colorScheme.onSurface)
+                        }, onClick = {
+                            expanded = false
+                            select(language)
+                        })
+                    }
                 }
             }
         }
