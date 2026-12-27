@@ -57,6 +57,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
     private var revision by mutableIntStateOf(0)
     private var requested by mutableStateOf(true)
     private var preview by mutableStateOf("")
+    private var detected by mutableStateOf<String?>(null)
     private var original = ""
     private var active = true
     private val connection = ime.currentInputConnection
@@ -94,6 +95,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
     fun changed() {
         preview = ""
         original = ""
+        detected = null
         requested = false
         revision++
     }
@@ -123,7 +125,6 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
         }
         var source by remember { mutableStateOf("en") }
         var target by remember { mutableStateOf("pt") }
-        var detected by remember { mutableStateOf<String?>(null) }
         val automatic = source == "auto"
         val origin = if (automatic) detected else source
         var live by remember { mutableStateOf(prefs.getBoolean("translation_live", false)) }
@@ -132,12 +133,12 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
         val missing = steps.zip(states).firstOrNull { !it.second.installed }?.first
         var message by remember { mutableIntStateOf(R.string.translation_prompt) }
 
-        LaunchedEffect(revision, source, target, live, requested, states.map { it.installed }.all { it }) {
+        val ready = states.all { it.installed }
+        LaunchedEffect(revision, source, target, live, requested, ready) {
             preview = ""
             original = ""
             message = R.string.translation_prompt
-            if (automatic) detected = null
-            if (!live && !requested) return@LaunchedEffect
+            if (!ready || (!live && !requested)) return@LaunchedEffect
             delay(400)
             val text = readText()
             if (text.isNullOrBlank()) return@LaunchedEffect
@@ -235,8 +236,11 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                         }) { Text(stringResource(R.string.translate)) }
                     } else {
                         Button(onClick = {
-                            if (preview.isNotEmpty() && readText() == original && connection?.commitText(preview, 1) == true) close.run()
-                            else changed()
+                            val result = preview
+                            if (result.isNotEmpty() && readText() == original && connection != null) {
+                                connection.finishComposingText()
+                                if (connection.commitText(result, 1)) close.run() else changed()
+                            } else changed()
                         }) { Text(stringResource(R.string.translation_insert)) }
                     }
                 }

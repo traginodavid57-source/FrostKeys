@@ -195,6 +195,8 @@ dependencies {
     implementation("com.github.skydoves:colorpicker-compose:1.1.3") // for user-defined colors
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.optimaize.languagedetector:language-detector:0.6")
+    implementation("com.google.guava:guava:33.4.0-android")
+    runtimeOnly("org.slf4j:slf4j-nop:1.7.36")
     implementation("io.coil-kt:coil:2.7.0")
     implementation("io.coil-kt:coil-gif:2.7.0")
     implementation("com.aureusapps.android:webp-android:1.1.2")

@@ -1213,10 +1213,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
 
     @Override
     public void setTranslateKeyboard() {
-        if (mTranslation != null) {
-            closeTranslation();
-            return;
-        }
+        if (closeTranslation()) return;
         if (mKeyboardView == null || mLatinIME.getCurrentInputConnection() == null) return;
         if (!TranslationStripKt.canTranslate(mLatinIME.getCurrentInputEditorInfo(), Settings.getValues().mIncognitoModeEnabled)) {
             showFakeToast(mLatinIME.getString(R.string.translation_private), 2000);
@@ -1226,8 +1223,8 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
             showFakeToast(mLatinIME.getString(R.string.translation_unsupported), 2000);
             return;
         }
-        resetKeyboardStateToAlphabet(mLatinIME.getCurrentAutoCapsState(), mLatinIME.getCurrentRecapitalizeState());
-        setAlphabetKeyboard();
+        mState.onResetKeyboardStateToAlphabet(mLatinIME.getCurrentAutoCapsState(), mLatinIME.getCurrentRecapitalizeState());
+        if (mKeyboardView.getVisibility() != View.VISIBLE) setAlphabetKeyboard();
         mTranslation = new TranslationStrip(mLatinIME, this::closeTranslation);
         final ViewGroup frame = (ViewGroup) mMainKeyboardFrame;
         final View strip = mTranslation.getView();
@@ -1237,12 +1234,13 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         });
     }
 
-    public void closeTranslation() {
-        if (mTranslation == null) return;
+    public boolean closeTranslation() {
+        if (mTranslation == null) return false;
         mTranslation.dispose();
         ((ViewGroup) mMainKeyboardFrame).removeView(mTranslation.getView());
         mTranslation = null;
         mStripContainer.setVisibility(mLatinIME.hasSuggestionStripView() ? View.VISIBLE : View.GONE);
+        return true;
     }
 
     public void onTranslationInputChanged() {
