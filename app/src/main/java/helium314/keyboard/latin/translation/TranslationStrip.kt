@@ -2,6 +2,15 @@
 package helium314.keyboard.latin.translation
 
 import android.content.Intent
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import android.os.Build
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.unit.IntOffset
+import helium314.keyboard.latin.FrostedGlassHelper
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
@@ -268,18 +277,66 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
             TextButton(onClick = { expanded = true }, modifier = Modifier.semantics { contentDescription = label }) {
                 Text(if (code == "auto") auto else languageName(code, locale), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            MaterialTheme(colorScheme = lightColorScheme()) {
-                DropdownMenu(expanded, onDismissRequest = { expanded = false },
-                    modifier = Modifier.heightIn(max = 320.dp),
+            if (expanded) {
+                val textColor = Color(colors.get(ColorType.KEY_TEXT))
+                val dark = textColor.luminance() > 0.5f
+                val palette = if (dark) darkColorScheme() else lightColorScheme()
+                val frosted = FrostedGlassHelper.isFrostedTheme(ime)
+                DisposableEffect(frosted) {
+                    val blur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        frosted && view.isHardwareAccelerated
+                    if (blur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        val radius = 8f * view.resources.displayMetrics.density
+                        view.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP))
+                    }
+                    onDispose {
+                        if (blur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) view.setRenderEffect(null)
+                    }
+                }
+                val recentKey = "translation_recent_" + description
+                val recent = remember { prefs.getString(recentKey, "").orEmpty().split(",") }
+                val ordered = (listOf("auto").filter { it in languages } +
+                    listOf(code) + recent + languages).distinct().filter { it in languages }
+                Popup(alignment = Alignment.TopCenter,
+                    offset = IntOffset(0, -view.height),
+                    onDismissRequest = { expanded = false },
                     properties = PopupProperties(focusable = false)) {
-                    languages.forEach { language ->
-                        DropdownMenuItem(text = {
-                            Text(if (language == "auto") auto else languageName(language, locale),
-                                color = MaterialTheme.colorScheme.onSurface)
-                        }, onClick = {
-                            expanded = false
-                            select(language)
-                        })
+                    MaterialTheme(colorScheme = palette) {
+                        Surface(
+                            modifier = Modifier.width(280.dp).heightIn(max = 340.dp),
+                            shape = RoundedCornerShape(24.dp),
+                            color = palette.surface.copy(alpha = if (frosted) 0.94f else 1f),
+                            shadowElevation = 8.dp
+                        ) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text(label, modifier = Modifier.align(Alignment.CenterHorizontally),
+                                    style = MaterialTheme.typography.titleMedium)
+                                Spacer(Modifier.height(8.dp))
+                                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                                    ordered.forEach { language ->
+                                        Surface(
+                                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                                                .clickable {
+                                                    prefs.edit().putString(recentKey,
+                                                        (listOf(language) + recent).filter { it in languages }
+                                                            .distinct().take(3).joinToString(",")).apply()
+                                                    expanded = false
+                                                    select(language)
+                                                },
+                                            shape = RoundedCornerShape(24.dp),
+                                            color = if (language == code) palette.secondaryContainer else Color.Transparent
+                                        ) {
+                                            Text(
+                                                (if (language == code) "✓  " else "") +
+                                                    (if (language == "auto") "✦  " + auto else languageName(language, locale)),
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                                color = if (language == code) palette.onSecondaryContainer else palette.onSurface
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
