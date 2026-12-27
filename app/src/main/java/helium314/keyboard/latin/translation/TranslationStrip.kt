@@ -73,6 +73,62 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
     private var preview by mutableStateOf("")
     private var detected by mutableStateOf<String?>(null)
     private var original = ""
+    private var live by mutableStateOf(false)
+    private var draft by mutableStateOf("")
+    private var rendered = ""
+    private var expectedEditor: Triple<String, Int, Int>? = null
+
+    private fun editorSnapshot(): Triple<String, Int, Int>? {
+        if (!active || connection == null || ime.currentInputConnection !== connection ||
+            !canTranslate(ime.currentInputEditorInfo, Settings.getValues().mIncognitoModeEnabled)) return null
+        val extracted = connection.getExtractedText(ExtractedTextRequest(), 0) ?: return null
+        return Triple(extracted.text?.toString() ?: return null,
+            extracted.startOffset + extracted.selectionStart, extracted.startOffset + extracted.selectionEnd)
+    }
+
+    fun acceptText(text: String): Boolean {
+        if (!live || editorSnapshot() == null) return false
+        if (expectedEditor == null) {
+            connection?.finishComposingText()
+            expectedEditor = editorSnapshot()
+        }
+        if (editorSnapshot() != expectedEditor) {
+            stopLive()
+            return false
+        }
+        if (draft.length + text.length <= 2000) draft += text
+        return true
+    }
+
+    fun acceptCode(code: Int): Boolean {
+        if (!live) return false
+        if (code == -7) {
+            if (draft.isEmpty()) return true
+            draft = draft.substring(0, draft.offsetByCodePoints(draft.length, -1))
+            return true
+        }
+        if (code in 32..0x10ffff && Character.isValidCodePoint(code) && code !in 0xd800..0xdfff)
+            return acceptText(String(Character.toChars(code)))
+        return false
+    }
+
+    private fun stopLive() {
+        if (rendered.isNotEmpty() && editorSnapshot() == expectedEditor) connection?.finishComposingText()
+        live = false
+        draft = ""
+        rendered = ""
+        expectedEditor = null
+    }
+
+    private fun publish(text: String) {
+        val expected = expectedEditor ?: return
+        if (editorSnapshot() != expected) { stopLive(); return }
+        if (connection?.setComposingText(text, 1) == true) {
+            rendered = text
+            expectedEditor = editorSnapshot()
+        } else stopLive()
+    }
+
     private var active = true
     private val connection = ime.currentInputConnection
     private val prefs = ime.prefs()
@@ -110,6 +166,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
     }
 
     fun changed() {
+        if (live) return
         preview = ""
         original = ""
         detected = null
@@ -118,6 +175,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
     }
 
     fun dispose() {
+        stopLive()
         active = false
         changed()
         view.disposeComposition()
@@ -147,20 +205,23 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
         }
         val automatic = source == "auto"
         val origin = if (automatic) detected else source
-        var live by remember { mutableStateOf(prefs.getBoolean("translation_live", false)) }
         val steps = route(catalog.keys, origin.orEmpty(), target).map { catalog.getValue(it) }
         val states = steps.map { it.status.collectAsState().value }
         val missing = steps.zip(states).firstOrNull { !it.second.installed }?.first
         var message by remember { mutableIntStateOf(R.string.translation_prompt) }
 
         val ready = states.all { it.installed }
-        LaunchedEffect(revision, source, target, live, requested, ready) {
+        LaunchedEffect(revision, source, target, live, requested, ready, draft) {
             preview = ""
             original = ""
             message = R.string.translation_prompt
             if ((!automatic && !ready) || (!live && !requested)) return@LaunchedEffect
             delay(400)
-            val text = readText()
+            if (live && draft.isEmpty()) {
+                if (rendered.isNotEmpty()) publish("")
+                return@LaunchedEffect
+            }
+            val text = if (live) draft else readText()
             if (text.isNullOrBlank()) return@LaunchedEffect
             if (text.length > 2000) {
                 message = R.string.translation_limit
@@ -179,7 +240,10 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                 val translated = OfflineTranslator.translate(normalizeTranslationInput(text, from), path)
                 if (translated.isBlank()) {
                     message = R.string.translation_error
-                } else if (readText() == text) {
+                } else if (live && draft == text) {
+                    publish(translated)
+                    preview = translated
+                } else if (!live && readText() == text) {
                     original = text
                     preview = translated
                 }
@@ -217,6 +281,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                     requested = true
                 }
             }
+            if (live) Text(draft.ifEmpty { "…" }, modifier = Modifier.fillMaxWidth().heightIn(max = 60.dp).verticalScroll(rememberScrollState()), color = MaterialTheme.colorScheme.onSurface)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val missingState = missing?.status?.value
                 val text = when {
@@ -245,11 +310,12 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                     }) { Text(stringResource(R.string.translation_packages)) }
                 } else {
                     FilterChip(selected = live, onClick = {
-                        live = !live
-                        prefs.edit().putBoolean("translation_live", live).apply()
+                        if (live) stopLive() else { live = true; expectedEditor = null }
                     }, label = { Text(stringResource(R.string.translation_live)) })
                     Spacer(Modifier.width(4.dp))
-                    if (preview.isEmpty()) {
+                    if (live) {
+                        // Live output is inserted automatically.
+                    } else if (preview.isEmpty()) {
                         Button(enabled = automatic || steps.isNotEmpty(), onClick = {
                             changed()
                             requested = true
