@@ -1243,6 +1243,14 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         return true;
     }
 
+    public boolean acceptTranslationCode(int code) {
+        return mTranslation != null && mTranslation.acceptCode(code);
+    }
+
+    public boolean acceptTranslationText(String text) {
+        return mTranslation != null && text != null && mTranslation.acceptText(text);
+    }
+
     public void onTranslationInputChanged() {
         if (mTranslation != null) mTranslation.changed();
     }
