@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.PopupProperties
 import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
@@ -123,8 +124,11 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
         val languages = remember(locale) {
             catalog.values.flatMap { listOf(it.source, it.target) }.distinct().sortedBy { languageName(it, locale) }
         }
-        var source by remember { mutableStateOf("en") }
-        var target by remember { mutableStateOf("pt") }
+        var source by remember { mutableStateOf(prefs.getString("translation_source", "en")?.takeIf { it == "auto" || it in languages } ?: "en") }
+        var target by remember { mutableStateOf(prefs.getString("translation_target", "pt")?.takeIf { code -> catalog.values.any { it.target == code } } ?: "pt") }
+        LaunchedEffect(source, target) {
+            prefs.edit().putString("translation_source", source).putString("translation_target", target).apply()
+        }
         val automatic = source == "auto"
         val origin = if (automatic) detected else source
         var live by remember { mutableStateOf(prefs.getBoolean("translation_live", false)) }
@@ -264,7 +268,8 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
             TextButton(onClick = { expanded = true }, modifier = Modifier.semantics { contentDescription = label }) {
                 Text(if (code == "auto") auto else languageName(code, locale), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenu(expanded, onDismissRequest = { expanded = false },
+                properties = PopupProperties(focusable = false)) {
                 languages.forEach { language ->
                     DropdownMenuItem(text = { Text(if (language == "auto") auto else languageName(language, locale)) }, onClick = {
                         expanded = false
