@@ -10,6 +10,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.window.PopupPositionProvider
 import helium314.keyboard.latin.FrostedGlassHelper
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
@@ -74,15 +78,18 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
     private val prefs = ime.prefs()
     private val detector by lazy {
         val codes = TranslationModels.catalog(ime).values.map { it.source }.distinct()
-        val locales = codes.map { LdLocale.fromString(if (it == "nb") "no" else it) }
+        val supported = LanguageProfileReader().readAllBuiltIn()
+        val profiles = supported.filter { profile ->
+            profile.locale.language in codes.map { if (it == "nb") "no" else it }
+        }
         LanguageDetectorBuilder.create(NgramExtractors.standard())
-            .withProfiles(LanguageProfileReader().readBuiltIn(locales))
-            .minimalConfidence(0.9)
+            .withProfiles(profiles)
+            .minimalConfidence(0.7)
             .build()
     }
 
     private suspend fun detect(text: String): String? = withContext(Dispatchers.Default) {
-        if (text.count { it.isLetter() } < 12) return@withContext null
+        if (text.count { it.isLetter() } < 4) return@withContext null
         val language = detector.detect(text).orNull()?.language
         if (language == "no") "nb" else language
     }
@@ -151,7 +158,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
             preview = ""
             original = ""
             message = R.string.translation_prompt
-            if (!ready || (!live && !requested)) return@LaunchedEffect
+            if ((!automatic && !ready) || (!live && !requested)) return@LaunchedEffect
             delay(400)
             val text = readText()
             if (text.isNullOrBlank()) return@LaunchedEffect
@@ -297,8 +304,17 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                 val recent = remember { prefs.getString(recentKey, "").orEmpty().split(",") }
                 val ordered = (listOf("auto").filter { it in languages } +
                     listOf(code) + recent + languages).distinct().filter { it in languages }
-                Popup(alignment = Alignment.TopCenter,
-                    offset = IntOffset(0, -view.height),
+                Popup(popupPositionProvider = remember {
+                    object : PopupPositionProvider {
+                        override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize,
+                            layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+                            return IntOffset(
+                                ((windowSize.width - popupContentSize.width) / 2).coerceAtLeast(0),
+                                ((windowSize.height - popupContentSize.height) / 2).coerceAtLeast(0)
+                            )
+                        }
+                    }
+                },
                     onDismissRequest = { expanded = false },
                     properties = PopupProperties(focusable = false)) {
                     MaterialTheme(colorScheme = palette) {
