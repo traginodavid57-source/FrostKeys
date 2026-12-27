@@ -103,6 +103,10 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
             KeyCode.RESIZE_KEYBOARD -> return KeyboardSwitcher.getInstance().enterResizeMode()
             KeyCode.TOGGLE_FLOATING_MODE -> return KeyboardSwitcher.getInstance().toggleFloatingMode()
         }
+        if (metaState == 0 && keyboardSwitcher.acceptTranslationCode(primaryCode)) {
+            metaAfterCodeInput(primaryCode)
+            return
+        }
         val mkv = keyboardSwitcher.mainKeyboardView
 
         // checking if the character is a combining accent
@@ -121,7 +125,9 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         metaAfterCodeInput(primaryCode)
     }
 
-    override fun onTextInput(text: String?) = latinIME.onTextInput(text)
+    override fun onTextInput(text: String?) {
+        if (!keyboardSwitcher.acceptTranslationText(text)) latinIME.onTextInput(text)
+    }
 
     override fun onStartBatchInput() = latinIME.onStartBatchInput()
 
