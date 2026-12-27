@@ -632,6 +632,9 @@ public class LatinIME extends InputMethodService implements
             @Override
             public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, String key) {
                 if (key == null) return;
+                if (Settings.PREF_ALWAYS_INCOGNITO_MODE.equals(key) && sharedPreferences.getBoolean(key, false)) {
+                    mKeyboardSwitcher.closeTranslation();
+                }
                 // Loophole Fix: Differentiate between live redraw and hard reset
                 if (helium314.keyboard.latin.settings.Settings.PREF_FROSTED_GLASS_TRIGGER.equals(key)) {
                     Log.d(TAG, "Hard Reset trigger queued.");

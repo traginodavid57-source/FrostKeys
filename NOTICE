@@ -2,9 +2,7 @@ NOTICE — FrostKeys
 ==================
 
 This application bundles native code derived from the following upstream
-projects. No source file from these projects was modified; they were compiled
-unmodified as vendored, plus one original file (bridge.cpp) authored for
-FrostKeys. Modifications, if any, are listed per component in
+projects. Native build modifications are listed per component in
 native/bergamot/THIRD_PARTY_NOTICES.md.
 
 Apache License, Version 2.0
@@ -12,6 +10,8 @@ Apache License, Version 2.0
   ssplit-cpp                     a311f98  University of Edinburgh
   sentencepiece                  ae41b77  Google, Inc.
   ruy                             2d950b3  Google, Inc.
+  language-detector               0.6      Optimaize
+  Guava                           33.4.0-android  Google, Inc.
 
   Licensed under the Apache License, Version 2.0 (the "License");
   you may not use these files except in compliance with the License.
@@ -28,7 +28,7 @@ Apache License, Version 2.0
 Mozilla Public License, Version 2.0
 -----------------------------------
   bergamot-translator            9271618  Mozilla Foundation
-  Translation model weights (Mozilla en->pt tiny, release 0.3.3)
+  Translation model weights (Mozilla, release 0.3.3)
 
   See LICENSE-MPL-2.0 in the repository root. The complete corresponding
   source code of the MPL-covered files is provided in native/bergamot/.
@@ -78,9 +78,9 @@ zlib License
 
 Translation model weights
 -------------------------
-The en->pt model files downloaded on demand are distributed by Mozilla
+The model files downloaded on demand are distributed by Mozilla
 under the Mozilla Public License, Version 2.0, per the mozilla/translations
 repository README and Mozilla's clarification in
 https://github.com/mozilla/translations/issues/1434 . They are fetched from
-https://storage.googleapis.com/bergamot-models-sandbox/0.3.3/enpt/ and are
+https://storage.googleapis.com/bergamot-models-sandbox/0.3.3/ and are
 not redistributed inside this application's APK.

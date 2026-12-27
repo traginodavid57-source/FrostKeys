@@ -188,7 +188,9 @@ internal object TranslationModels {
                                 file.verify(input, File(staging, file.localName)) { received ->
                                     if (cancelled) throw IOException()
                                     val percent = ((completed + received) * 100 / size).toInt()
-                                    if (percent != state.value.progress) state.value = state.value.copy(progress = percent)
+                                    if (percent != state.value.progress) {
+                                        state.value = state.value.copy(progress = percent, bytes = original.bytes + completed + received)
+                                    }
                                 }
                             }
                         }

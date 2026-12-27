@@ -194,7 +194,9 @@ dependencies {
     implementation("sh.calvin.reorderable:reorderable:3.1.0") // for easier re-ordering
     implementation("com.github.skydoves:colorpicker-compose:1.1.3") // for user-defined colors
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("com.optimaize.languagedetector:language-detector:0.6")
+    implementation("com.optimaize.languagedetector:language-detector:0.6") {
+        exclude(group = "com.intellij", module = "annotations")
+    }
     implementation("com.google.guava:guava:33.4.0-android")
     runtimeOnly("org.slf4j:slf4j-nop:1.7.36")
     implementation("io.coil-kt:coil:2.7.0")

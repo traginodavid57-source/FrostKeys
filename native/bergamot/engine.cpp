@@ -4,8 +4,8 @@
 
 #include <chrono>
 #include <condition_variable>
-#include <memory>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <sstream>
 #include <stdexcept>
@@ -22,15 +22,17 @@ using marian::bergamot::ResponseOptions;
 using marian::bergamot::TranslationModel;
 
 std::mutex g_lifecycle;
+std::mutex g_translation;
 std::unique_ptr<AsyncService> g_service;
 // Keep only the active route: one direct model or two legs through English.
-std::map<std::string, std::shared_ptr<TranslationModel>> g_models;
-
+struct LoadedModel {
+  std::string directory;
+  std::shared_ptr<TranslationModel> model;
+};
+std::map<std::string, LoadedModel> g_models;
 std::string g_pair;
-std::string g_model_dir;
 
-// Shared between the waiter and marian's callback thread. Kept alive by the
-// lambda marian captures, so abandoning the wait can never dangle it.
+// The callback holds a weak reference so a cancelled request can release its result.
 struct Result {
   std::mutex m;
   std::condition_variable cv;
@@ -92,9 +94,9 @@ void ThrowIfMissing(const std::string &modelDir) {
 
 int EngineInit(const std::string &modelDir, const std::string &pair, int cpuThreads) {
   std::lock_guard<std::mutex> lock(g_lifecycle);
-  if (g_models.count(modelDir)) {
+  const auto cached = g_models.find(pair);
+  if (cached != g_models.end() && cached->second.directory == modelDir) {
     g_pair = pair;
-    g_model_dir = modelDir;
     return kOk;
   }
 
@@ -118,9 +120,8 @@ int EngineInit(const std::string &modelDir, const std::string &pair, int cpuThre
     }
 
     auto options = marian::bergamot::parseOptionsFromString(BuildConfig(modelDir), /*validate=*/true);
-    g_models[modelDir] = g_service->createCompatibleModel(options);
+    g_models[pair] = {modelDir, g_service->createCompatibleModel(options)};
     g_pair = pair;
-    g_model_dir = modelDir;
     return kOk;
   } catch (const std::exception &) {
     g_service.reset();
@@ -131,6 +132,7 @@ int EngineInit(const std::string &modelDir, const std::string &pair, int cpuThre
 }
 
 int EngineTranslate(const std::string &text, const std::string &languagePair, std::string &out) {
+  std::lock_guard<std::mutex> singleRequest(g_translation);
   auto result = std::make_shared<Result>();
   try {
     std::lock_guard<std::mutex> lock(g_lifecycle);
@@ -144,7 +146,7 @@ int EngineTranslate(const std::string &text, const std::string &languagePair, st
     opts.qualityScores = false;
     opts.alignment = false;
     opts.HTML = false;
-    g_service->translate(g_models.at(g_model_dir), std::string(text), [weak = std::weak_ptr<Result>(result)](Response r) {
+    g_service->translate(g_models.at(languagePair).model, std::string(text), [weak = std::weak_ptr<Result>(result)](Response r) {
       auto result = weak.lock();
       if (!result) return;
       {
@@ -183,7 +185,6 @@ void EngineRelease() {
   CancelLocked();
   g_service.reset();
   g_models.clear();
-  g_model_dir.clear();
   g_pair.clear();
 }
 

@@ -63,4 +63,4 @@ echo "exported symbols (must be JNI only):"
 nm -D --defined-only "$SO" | awk '{print $3}'
 
 # On-device proof of real translation, when the models are present:
-#   bergamot_smoke $HOME/.cache/bergamot-work/enpt
+#   bergamot_smoke "$WORK/enpt" "en->pt" "Good morning" "$WORK/pten" "pt->en" "Bom dia"

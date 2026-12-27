@@ -1,8 +1,7 @@
 # Third-party notices — native translation engine
 
-All components below are compiled **unmodified** from the vendored sources
-pinned at the listed commits. No upstream file was patched. The only
-FrostKeys-authored file is `bridge.cpp`, which is distributed under the
+The native dependencies are pinned at the listed commits. See local build modifications below.
+The FrostKeys bridge and engine are distributed under the
 GPL-3.0 license of this project (a "Larger Work" under MPL-2.0 §3.2; each
 MPL-covered file remains under MPL-2.0).
 
@@ -52,22 +51,15 @@ Applied by `build.sh`; no other upstream file is touched.
 
 ## Translation model weights
 
-Fetched on demand, not bundled:
+The app includes a pinned subset of Mozilla's [0.3.3 registry](https://storage.googleapis.com/bergamot-models-sandbox/0.3.3/registry.json)
+in `app/src/main/assets/bergamot-0.3.3.json`. Only production entries with a single SentencePiece vocabulary,
+intgemm alphas weights and a shortlist are included. Each direction uses the three exact filenames, sizes
+and SHA-256 hashes from the registry. Quality estimation is disabled. The app fetches these files on demand
+from the corresponding pair's directory under the same HTTPS origin. The weights are distributed under
+[MPL-2.0](https://github.com/mozilla/translations#readme). The APK contains the catalog only.
 
-```
-https://storage.googleapis.com/bergamot-models-sandbox/0.3.3/enpt/model.enpt.intgemm.alphas.bin
-https://storage.googleapis.com/bergamot-models-sandbox/0.3.3/enpt/lex.50.50.enpt.s2t.bin
-https://storage.googleapis.com/bergamot-models-sandbox/0.3.3/enpt/vocab.enpt.spm
-```
+## Language identification
 
-| File | Size | SHA-256 |
-|---|---|---|
-| `model.enpt.intgemm.alphas.bin` | 17140899 | `8fb05a27509bea3f67d2f59506485584d5cdbdcafa82b251576c27e91bd7011e` |
-| `lex.50.50.enpt.s2t.bin` | 4345620 | `dd0e64865277f0a1cf15a26a5b50e9e0570235afd8dab7c5e0249ad7057531d6` |
-| `vocab.enpt.spm` | 817234 | `2326a27577b5ffa0b822c55fe850986961728097521de35fcc186f7d6dce72d4` |
-
-Hashes verified against the official
-`https://storage.googleapis.com/bergamot-models-sandbox/0.3.3/registry.json`
-and by computing SHA-256 over the downloaded bytes.
-
-License: MPL-2.0 — see the `NOTICE` file in the repository root.
+Optimaize [language-detector 0.6](https://github.com/optimaize/language-detector) (Apache-2.0)
+provides local language identification. It loads its statistical language profiles only when automatic
+detection is selected. The Android build uses Guava and an SLF4J no-operation logger.
