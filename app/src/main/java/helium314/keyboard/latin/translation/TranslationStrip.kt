@@ -123,10 +123,32 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
     private fun publish(text: String) {
         val expected = expectedEditor ?: return
         if (editorSnapshot() != expected) { stopLive(); return }
-        if (connection?.setComposingText(text, 1) == true) {
-            rendered = text
-            expectedEditor = editorSnapshot()
-        } else stopLive()
+        val ic = connection ?: return
+        ic.beginBatchEdit()
+        try {
+            if (rendered.isNotEmpty()) {
+                val end = expected.third
+                val start = end - rendered.length
+                if (expected.second != end || start < 0 ||
+                    ic.getTextBeforeCursor(rendered.length, 0)?.toString() != rendered) {
+                    stopLive()
+                    return
+                }
+                if (!ic.finishComposingText() || !ic.setSelection(start, end)) {
+                    stopLive()
+                    return
+                }
+            }
+            if (ic.commitText(text, 1)) {
+                rendered = text
+            } else {
+                stopLive()
+                return
+            }
+        } finally {
+            ic.endBatchEdit()
+        }
+        expectedEditor = editorSnapshot()
     }
 
     private var active = true
