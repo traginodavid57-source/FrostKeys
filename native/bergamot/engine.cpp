@@ -1,15 +1,13 @@
 #include "engine.h"
 
-#include <sys/stat.h>
-
 #include <chrono>
 #include <condition_variable>
 #include <map>
 #include <memory>
 #include <mutex>
-#include <sstream>
 #include <stdexcept>
 
+#include "model_config.h"
 #include "translator/parser.h"
 #include "translator/service.h"
 
@@ -52,44 +50,6 @@ void CancelLocked() {
   if (g_service) g_service->clear();
 }
 
-bool FileExists(const std::string &path) {
-  struct stat st;
-  return ::stat(path.c_str(), &st) == 0;
-}
-
-// Builds the marian config. The model's architecture is embedded in the .bin,
-// so only runtime options are needed here.
-std::string BuildConfig(const std::string &modelDir) {
-  const std::string model = modelDir + "/model.bin";
-  const std::string lex = modelDir + "/lex.bin";
-  const std::string vocab = modelDir + "/vocab.spm";
-
-  std::ostringstream y;
-  y << "models:\n"
-       "- " << model << "\n"
-       "vocabs:\n"
-       "- " << vocab << "\n"
-       "- " << vocab << "\n"
-       "shortlist:\n"
-       "- " << lex << "\n"
-       "- false\n"
-       "beam-size: 6\n"
-       "mini-batch-words: 2048\n"  // must exceed max-length-break * 3
-       "normalization: 0.6\n"
-       "length-penalty: 1.0\n"
-       "workspace: 128\n"
-       "max-length-break: 128\n"
-       "ssplit-mode: wrapped_text\n"
-       "ssplit-prefix-file: \"\"\n";
-  return y.str();
-}
-
-void ThrowIfMissing(const std::string &modelDir) {
-  for (const char *f : {"model.bin", "lex.bin", "vocab.spm"}) {
-    if (!FileExists(modelDir + "/" + f)) throw std::runtime_error(std::string("model file missing: ") + f);
-  }
-}
-
 }  // namespace
 
 int EngineInit(const std::string &modelDir, const std::string &pair, int cpuThreads) {
@@ -100,9 +60,10 @@ int EngineInit(const std::string &modelDir, const std::string &pair, int cpuThre
     return kOk;
   }
 
+  std::string modelConfig;
   try {
-    ThrowIfMissing(modelDir);
-  } catch (const std::exception &e) {
+    modelConfig = detail::BuildConfig(modelDir);
+  } catch (const std::exception &) {
     return kModelMissing;
   }
 
@@ -119,7 +80,7 @@ int EngineInit(const std::string &modelDir, const std::string &pair, int cpuThre
       g_service = std::make_unique<AsyncService>(cfg);
     }
 
-    auto options = marian::bergamot::parseOptionsFromString(BuildConfig(modelDir), /*validate=*/true);
+    auto options = marian::bergamot::parseOptionsFromString(modelConfig, /*validate=*/true);
     g_models[pair] = {modelDir, g_service->createCompatibleModel(options)};
     g_pair = pair;
     return kOk;
@@ -193,6 +154,6 @@ bool EngineIsReady() {
   return g_service && !g_models.empty();
 }
 
-const char *EngineVersion() { return "frostkeys-bergamot-2 (bergamot 9271618, marian 2781d73)"; }
+const char *EngineVersion() { return "frostkeys-bergamot-3 (bergamot 9271618, marian 2781d73)"; }
 
 }  // namespace frostkeys

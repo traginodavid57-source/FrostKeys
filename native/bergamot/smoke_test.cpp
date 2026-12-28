@@ -19,7 +19,7 @@ int main(int argc, char **argv) {
         first.empty() || first == sample ||
         frostkeys::EngineTranslate(sample, pair, second) != frostkeys::kOk || first != second ||
         frostkeys::EngineTranslate(sample, "invalid", second) != frostkeys::kNotReady) return 1;
-    STEP("%s OK", pair.c_str());
+    STEP("%s OK: %s", pair.c_str(), first.c_str());
   }
   frostkeys::EngineRelease();
   frostkeys::EngineRelease();

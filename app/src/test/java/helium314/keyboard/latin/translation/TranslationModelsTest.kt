@@ -85,13 +85,35 @@ class TranslationModelsTest {
         assertEquals(listOf("pten", "enes"), route(models.keys, "pt", "es"))
         assertEquals(listOf("esen", "enpt"), route(models.keys, "es", "pt"))
         assertTrue(route(models.keys, "en", "en").isEmpty())
-        assertTrue(route(models.keys, "en", "nb").isEmpty())
+        if (!BergamotBridge.supportsExtendedModels) assertTrue(route(models.keys, "en", "nb").isEmpty())
         assertEquals(listOf("ennl"), route(models.keys, "en", "nl"))
         assertEquals(listOf("nlen", "enpt"), route(models.keys, "nl", "pt"))
         assertEquals(listOf("pten", "enhi"), route(models.keys, "pt", "hi"))
         assertEquals(listOf("ruen", "enpt"), route(models.keys, "ru", "pt"))
-        assertTrue(route(models.keys, "en", "ru").isEmpty())
-        assertEquals(70, models.size)
+        if (BergamotBridge.supportsExtendedModels) {
+            assertEquals(listOf("enru"), route(models.keys, "en", "ru"))
+            assertEquals(110, models.size)
+        } else {
+            assertTrue(route(models.keys, "en", "ru").isEmpty())
+            assertEquals(70, models.size)
+        }
+    }
+
+    @Test
+    fun extendedCatalogPreservesLegacyAndSupportsSplitVocabularies() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val previous = readModelDefinitions(app, false)
+        val extended = readModelDefinitions(app, true)
+        assertEquals(70, previous.size)
+        assertEquals(110, extended.size)
+        previous.forEach { (pair, files) -> assertEquals(files, extended[pair]) }
+        assertEquals(listOf("model.bin", "lex.bin", "srcvocab.spm", "trgvocab.spm"),
+            extended.getValue("enja").map { it.localName })
+        assertEquals(listOf("model.bin", "lex.bin", "vocab.spm"),
+            extended.getValue("jaen").map { it.localName })
+        assertEquals(listOf("pten", "enja"), route(extended.keys, "pt", "ja"))
+        assertEquals(listOf("koen", "enpt"), route(extended.keys, "ko", "pt"))
+        assertEquals(listOf("enru"), route(extended.keys, "en", "ru"))
     }
 
     @Test

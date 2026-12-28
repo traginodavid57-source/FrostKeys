@@ -49,7 +49,7 @@ internal data class ModelFile(
         "$MOZILLA_ATTACHMENTS_URL/$it"
     } ?: "$BASE_URL/$pair/$name"
 
-    val localName = key + if (key == "vocab") ".spm" else ".bin"
+    val localName = key + if (key in setOf("vocab", "srcvocab", "trgvocab")) ".spm" else ".bin"
 
     fun verify(input: InputStream, destination: File? = null, progress: (Long) -> Unit = {}) {
         val digest = MessageDigest.getInstance("SHA-256")
@@ -71,6 +71,38 @@ internal data class ModelFile(
     }
 }
 
+// Separate catalog metadata from package state so both formats can be tested
+// without loading the native library.
+internal fun readModelDefinitions(context: Context, includeExtended: Boolean): Map<String, List<ModelFile>> {
+    val assets = listOf("bergamot-$MODEL_VERSION.json", "bergamot-mozilla-v1.json") +
+        if (includeExtended) listOf("bergamot-mozilla-v2.json") else emptyList()
+    val packages = linkedMapOf<String, List<ModelFile>>()
+    for (asset in assets) {
+        val registry = context.assets.open(asset).bufferedReader().use { JSONObject(it.readText()) }
+        for (pair in registry.keys().asSequence().sorted()) {
+            if (pair in packages) continue
+            val entry = registry.getJSONObject(pair)
+            val shared = entry.has("vocab")
+            val source = entry.has("srcvocab")
+            val target = entry.has("trgvocab")
+            require((shared && !source && !target) || (!shared && source && target)) {
+                "Invalid vocabulary layout for $pair"
+            }
+            val keys = listOf("model", "lex") +
+                if (shared) listOf("vocab") else listOf("srcvocab", "trgvocab")
+            packages[pair] = keys.map { key ->
+                val spec = entry.getJSONObject(key)
+                ModelFile(
+                    key, spec.getString("name"), spec.getLong("size"),
+                    spec.getString("expectedSha256Hash"),
+                    if (spec.has("attachmentLocation")) spec.getString("attachmentLocation") else null,
+                )
+            }
+        }
+    }
+    return packages.toSortedMap()
+}
+
 internal data class PackageStatus(
     val installed: Boolean = false,
     val bytes: Long = 0,
@@ -89,25 +121,11 @@ internal object TranslationModels {
         catalog?.let { return it }
         val app = context.applicationContext
         val root = File(app.noBackupFilesDir, "bergamot")
-        val packages = linkedMapOf<String, ModelPackage>()
-        // Keep the legacy catalog first: installed packages retain their exact files and paths.
-        for (asset in listOf("bergamot-$MODEL_VERSION.json", "bergamot-mozilla-v1.json")) {
-            val registry = app.assets.open(asset).bufferedReader().use { JSONObject(it.readText()) }
-            for (pair in registry.keys().asSequence().sorted()) {
-                if (pair in packages) continue
-                val entry = registry.getJSONObject(pair)
-                val files = listOf("model", "lex", "vocab").map { key ->
-                    val spec = entry.getJSONObject(key)
-                    ModelFile(
-                        key, spec.getString("name"), spec.getLong("size"),
-                        spec.getString("expectedSha256Hash"),
-                        if (spec.has("attachmentLocation")) spec.getString("attachmentLocation") else null,
-                    )
-                }
-                packages[pair] = ModelPackage(app, root, pair, files)
-            }
-        }
-        return packages.toSortedMap().also { catalog = it }
+        // Keep installed legacy models and their paths unchanged. The additional
+        // directions only become available with a matching rebuilt native bridge.
+        return readModelDefinitions(app, BergamotBridge.supportsExtendedModels)
+            .mapValues { (pair, files) -> ModelPackage(app, root, pair, files) }
+            .also { catalog = it }
     }
 
     class ModelPackage(

@@ -8,8 +8,7 @@ Para publicar outra versão, revise os nomes, os tamanhos e os hashes da origem 
 O botão **Atualizar** instala novamente a versão aprovada pelo app.
 
 O catálogo adicional usa somente modelos estáveis 1.x de vocabulário único, pesos intgemm alphas
-e shortlist. Os hashes são verificados antes da instalação e do primeiro uso. Não é necessário
-recompilar o JNI para essa extensão do formato existente, mas a compatibilidade de inferência
+e shortlist. Os hashes são verificados antes da instalação e do primeiro uso. Os modelos v1 não exigem recompilação do JNI, mas a compatibilidade de inferência
 de cada modelo adicional precisa ser validada no ARM64. Teste inglês ↔ neerlandês,
 português → hindi via inglês e russo → português via inglês, além dos pares originais.
 Algumas direções são unidirecionais; a lista de origem e destino respeita essa diferença.
@@ -18,6 +17,23 @@ Na preparação deste catálogo, os 153 arquivos adicionais responderam a HEAD c
 publicado. Os três arquivos de cada direção `ennl`, `nlen`, `enca`, `ruen` e `enhi` foram ainda
 baixados e comparados com os SHA-256 publicados; todos os 15 coincidiram. Isso valida os downloads,
 não a inferência no Android.
+
+## Catálogo estendido (JNI v3)
+
+O catálogo `bergamot-mozilla-v2.json` acrescenta 40 direções de tradução do Firefox, incluindo
+japonês e coreano nos dois sentidos. São 110 direções no total e 56 idiomas distintos.
+A lista estendida só é ativada quando a biblioteca anuncia `frostkeys-bergamot-3`.
+Com a biblioteca v2 anterior, o APK continua oferecendo os 70 pares existentes.
+As direções já instaladas mantêm os mesmos hashes, tamanhos e locais.
+
+Os modelos de vocabulário separado usam `model.bin`, `lex.bin`, `srcvocab.spm` e
+`trgvocab.spm`. O JNI rejeita pacotes com um vocabulário ausente ou ambíguo antes de
+inicializar Marian. Os modelos de vocabulário compartilhado continuam usando `vocab.spm`.
+
+Os 122 arquivos adicionais passaram pela checagem de tamanho HTTP HEAD; os 17 arquivos de
+`enar`, `enja`, `enko`, `enru` e `jaen` passaram também por download completo e SHA-256.
+O teste C++ de configuração (vocabulário único, dividido e incompleto) passou no host.
+A inferência da biblioteca ARM64 ainda precisa ser testada no aparelho.
 
 ## Compilação nativa
 
@@ -36,6 +52,22 @@ cmake -S "$BERGAMOT_WORK/pcre2" -B "$BERGAMOT_WORK/build-pcre2" -G Ninja \
 cmake --build "$BERGAMOT_WORK/build-pcre2" --target install
 bash native/bergamot/build.sh
 ```
+
+Antes de enviar a biblioteca recompilada para o GitHub, execute o teste de inferência no Termux:
+
+```sh
+# O build.sh executa primeiro o teste da configuração C++.
+bash native/bergamot/build.sh
+strings app/src/main/jniLibs/arm64-v8a/libbergamot_bridge.so | grep frostkeys-bergamot
+python3 native/bergamot/smoke-models.py enpt enja jaen
+# Opcional: testar mais direções (~20–53 MiB por pacote).
+python3 native/bergamot/smoke-models.py enko koen enru enar
+```
+
+O script baixa os arquivos oficiais, confere os hashes e executa cada modelo em um processo
+separado. Se um modelo falhar, os outros testes continuam. Ele reutiliza os arquivos verificados
+em `$BERGAMOT_WORK/smoke-models` e não altera os modelos instalados pelo APK.
+Verifique as traduções impressas no terminal e não publique o binário como estável sem testar.
 
 A ponte publica seis métodos JNI e `JNI_OnLoad`. Confira o alinhamento de 16 KiB e as dependências
 mostradas pelo script. A configuração de ARM usa Ruy. O Marian escolhe intgemm em x86 e x86_64.

@@ -65,9 +65,14 @@ For new directions only, it includes stable 1.x records without channel filters,
 SentencePiece vocabulary, an intgemm-alphas model and a lexical shortlist, and uses the latest
 complete eligible 1.x version per direction. Downloads use the official Mozilla attachments CDN
 with the exact published sizes and SHA-256 hashes. These weights are also MPL-2.0.
-The original 0.3.3 packages remain unchanged. The additional catalog excludes split-vocabulary
-models, other architectures and pre-release records until native compatibility can be validated.
-The new packages have not yet been inference-tested on the FrostKeys ARM64 bridge.
+The original 0.3.3 packages remain unchanged. A separate extended catalog,
+`app/src/main/assets/bergamot-mozilla-v2.json`, uses the same pinned Remote Settings dump
+and MPL-2.0 weights. It contains only additional directions with stable 2.x records, either
+unfiltered or explicitly Android-only, with a complete single or split vocabulary layout,
+an intgemm-alphas model and a lexical shortlist. Each direction uses the highest eligible
+complete 2.x version, preserving all earlier catalogs. The extra models require bridge v3,
+which accepts the separate source and target vocabulary paths supported by the pinned
+Bergamot/Marian source. The ARM64 inference tests are not yet complete.
 
 ## Language identification
 

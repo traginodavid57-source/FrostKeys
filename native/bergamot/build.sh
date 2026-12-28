@@ -42,6 +42,8 @@ cmake -S "$HERE" -B "$BUILD" -G Ninja \
   -DCMAKE_CXX_COMPILER=clang++ \
   -DCMAKE_POLICY_VERSION_MINIMUM=3.5
 
+cmake --build "$BUILD" --target bergamot_config_test
+"$BUILD/bergamot_config_test"
 cmake --build "$BUILD" --target bergamot_bridge bergamot_smoke
 
 mkdir -p "$OUT"

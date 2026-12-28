@@ -25,12 +25,17 @@ object BergamotBridge {
      * `arm64-v8a`). Nesse caso o provedor precisa declarar indisponibilidade
      * explícita, sem cair para tradução simulada.
      */
-    val available: Boolean = try {
+    private val loadedVersion: String = try {
         System.loadLibrary("bergamot_bridge")
-        nativeVersion().startsWith("frostkeys-bergamot-2 ")
+        nativeVersion()
     } catch (t: Throwable) {
-        false
+        "unavailable"
     }
+
+    // Version 2 remains usable for the previously shipped models. Version 3
+    // is required to expose the extended catalog (including split vocabularies).
+    val supportsExtendedModels = loadedVersion.startsWith("frostkeys-bergamot-3 ")
+    val available = supportsExtendedModels || loadedVersion.startsWith("frostkeys-bergamot-2 ")
 
     private external fun nativeInit(modelDir: String, pair: String, cpuThreads: Int): Int
     private external fun nativeTranslate(text: String?, languagePair: String): String?
@@ -39,7 +44,7 @@ object BergamotBridge {
     private external fun nativeIsReady(): Boolean
     private external fun nativeVersion(): String
 
-    fun version(): String = if (available) nativeVersion() else "unavailable"
+    fun version(): String = if (available) loadedVersion else "unavailable"
 
     /** Idempotente no lado nativo: repetir com o mesmo diretório e par não recarrega. */
     fun init(modelDir: String, pair: String, cpuThreads: Int = 2): Int =

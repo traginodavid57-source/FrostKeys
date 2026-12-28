@@ -71,6 +71,9 @@ target_link_options(bergamot_bridge PRIVATE
   -Wl,--build-id=none)
 
 # Standalone on-device check (no APK needed). Not installed into jniLibs.
+# Fast layout regression test; does not depend on Marian or Android JNI.
+add_executable(bergamot_config_test model_config_test.cpp)
+
 add_executable(bergamot_smoke smoke_test.cpp engine.cpp)
 target_include_directories(bergamot_smoke PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(bergamot_smoke PRIVATE bergamot-translator log)
