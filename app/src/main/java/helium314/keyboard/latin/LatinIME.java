@@ -1923,7 +1923,7 @@ public class LatinIME extends InputMethodService implements
     // completely replace #onCodeInput.
     public void onEvent(@NonNull final Event event) {
         if (event.getKeyCode() == KeyCode.ALPHA) {
-            mKeyboardSwitcher.closeTranslation();
+            // Returning from symbols must keep the translation draft open.
             final KeyboardSwitcher switcher = KeyboardSwitcher.getInstance();
             if (switcher.isShowingEmojiPalettes() || switcher.isShowingKlipyPalettes()
                     || switcher.isShowingClipboardHistory() || switcher.isShowingAiWritingTools()) {

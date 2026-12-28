@@ -7,6 +7,7 @@ import android.graphics.Shader
 import android.os.Build
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.window.Popup
@@ -21,7 +22,6 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import com.optimaize.langdetect.LanguageDetector
 import com.optimaize.langdetect.LanguageDetectorBuilder
-import com.optimaize.langdetect.i18n.LdLocale
 import com.optimaize.langdetect.ngram.NgramExtractors
 import com.optimaize.langdetect.profiles.LanguageProfileReader
 import androidx.compose.foundation.layout.*
@@ -31,15 +31,25 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.editableText
+import androidx.compose.ui.semantics.textSelectionRange
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
@@ -70,15 +80,12 @@ internal fun canTranslate(info: EditorInfo?, incognito: Boolean): Boolean {
 class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
     val view = ComposeView(ime)
     private var colors by mutableStateOf(Settings.getValues().mColors)
-    private var revision by mutableIntStateOf(0)
-    private var requested by mutableStateOf(true)
     private var preview by mutableStateOf("")
     private var detected by mutableStateOf<String?>(null)
-    private var original = ""
-    private var live by mutableStateOf(false)
-    private var draft by mutableStateOf("")
+    private var draft by mutableStateOf(TranslationDraft())
     private var rendered = ""
     private var expectedEditor: Triple<String, Int, Int>? = null
+    private var publishing = false
 
     private fun editorSnapshot(): Triple<String, Int, Int>? {
         if (!active || connection == null || ime.currentInputConnection !== connection ||
@@ -88,44 +95,65 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
             extracted.startOffset + extracted.selectionStart, extracted.startOffset + extracted.selectionEnd)
     }
 
+    private fun prepareEditor(): Boolean {
+        val snapshot = editorSnapshot() ?: return false
+        if (expectedEditor == snapshot) return true
+        // An external edit or cursor movement ends the old draft. Never replace unrelated text.
+        resetDraft()
+        connection?.finishComposingText()
+        expectedEditor = editorSnapshot()
+        return expectedEditor != null
+    }
+
     fun acceptText(text: String): Boolean {
-        if (!live || editorSnapshot() == null) return false
-        if (expectedEditor == null) {
-            connection?.finishComposingText()
-            expectedEditor = editorSnapshot()
-        }
-        if (editorSnapshot() != expectedEditor) {
-            stopLive()
-            return false
-        }
-        if (draft.length + text.length <= 2000) draft += text
+        if (!active || !canTranslate(ime.currentInputEditorInfo, Settings.getValues().mIncognitoModeEnabled)) return false
+        if (prepareEditor()) draft = draft.insert(text)
         return true
     }
 
     fun acceptCode(code: Int): Boolean {
-        if (!live) return false
-        if (code == -7) {
-            if (draft.isEmpty()) return true
-            draft = draft.substring(0, draft.offsetByCodePoints(draft.length, -1))
-            return true
+        if (!active || !canTranslate(ime.currentInputEditorInfo, Settings.getValues().mIncognitoModeEnabled)) return false
+        when (code) {
+            KeyCode.DELETE -> {
+                if (prepareEditor()) draft = draft.deleteBackward()
+                return true
+            }
+            KeyCode.ARROW_LEFT, KeyCode.ARROW_RIGHT -> {
+                if (prepareEditor()) draft = draft.moveByCodePoint(if (code == KeyCode.ARROW_LEFT) -1 else 1)
+                return true
+            }
         }
         if (code in 32..0x10ffff && Character.isValidCodePoint(code) && code !in 0xd800..0xdfff)
             return acceptText(String(Character.toChars(code)))
         return false
     }
 
-    private fun stopLive() {
-        if (rendered.isNotEmpty() && editorSnapshot() == expectedEditor) connection?.finishComposingText()
-        live = false
-        draft = ""
+    private fun resetDraft() {
+        draft = TranslationDraft()
         rendered = ""
         expectedEditor = null
+        preview = ""
+        detected = null
     }
 
-    private fun publish(text: String) {
-        val expected = expectedEditor ?: return
-        if (editorSnapshot() != expected) { stopLive(); return }
-        val ic = connection ?: return
+    // If the user opens translation with text selected, translate just that selection.
+    private fun startWithSelection() {
+        val snapshot = editorSnapshot() ?: return
+        if (snapshot.second == snapshot.third) return
+        val text = connection?.getSelectedText(0)?.toString() ?: return
+        if (text.isEmpty() || text.length > TRANSLATION_DRAFT_LIMIT) return
+        connection?.finishComposingText()
+        val finished = editorSnapshot() ?: return
+        if (finished != snapshot) return
+        expectedEditor = finished
+        draft = TranslationDraft(text)
+    }
+
+    private fun publish(text: String): Boolean {
+        val expected = expectedEditor ?: return false
+        if (editorSnapshot() != expected) { resetDraft(); return false }
+        val ic = connection ?: return false
+        publishing = true
         ic.beginBatchEdit()
         try {
             if (rendered.isNotEmpty()) {
@@ -133,24 +161,28 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                 val start = end - rendered.length
                 if (expected.second != end || start < 0 ||
                     ic.getTextBeforeCursor(rendered.length, 0)?.toString() != rendered) {
-                    stopLive()
-                    return
+                    resetDraft()
+                    return false
                 }
                 if (!ic.finishComposingText() || !ic.setSelection(start, end)) {
-                    stopLive()
-                    return
+                    resetDraft()
+                    return false
                 }
             }
-            if (ic.commitText(text, 1)) {
-                rendered = text
-            } else {
-                stopLive()
-                return
+            if (!ic.commitText(text, 1)) {
+                resetDraft()
+                return false
             }
+            rendered = text
+            return true
         } finally {
             ic.endBatchEdit()
+            if (expectedEditor != null) {
+                expectedEditor = editorSnapshot()
+                if (expectedEditor == null) resetDraft()
+            }
+            publishing = false
         }
-        expectedEditor = editorSnapshot()
     }
 
     private var active = true
@@ -173,6 +205,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
     }
 
     init {
+        startWithSelection()
         view.setContent {
             val palette = lightColorScheme(
                 onSurface = Color(colors.get(ColorType.KEY_TEXT)),
@@ -188,29 +221,16 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
     }
 
     fun changed() {
-        if (live) return
-        preview = ""
-        original = ""
-        detected = null
-        requested = false
-        revision++
+        // The editor sends selection callbacks for our own commits too. Keep the draft
+        // when its snapshot still matches, but abandon it if the user changes the app text.
+        if (!publishing && expectedEditor != null && editorSnapshot() != expectedEditor) resetDraft()
     }
 
     fun dispose() {
-        stopLive()
         active = false
-        changed()
+        resetDraft()
         view.disposeComposition()
         OfflineTranslator.release()
-    }
-
-    private fun readText(): String? {
-        if (!active || connection == null || ime.currentInputConnection !== connection ||
-            !canTranslate(ime.currentInputEditorInfo, Settings.getValues().mIncognitoModeEnabled)) return null
-        val selection = connection.getSelectedText(0)
-        if (!selection.isNullOrEmpty()) return selection.toString()
-        val request = ExtractedTextRequest().apply { hintMaxChars = 2001 }
-        return connection.getExtractedText(request, 0)?.text?.toString()
     }
 
     @Composable
@@ -244,23 +264,17 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
         var message by remember { mutableIntStateOf(R.string.translation_prompt) }
 
         val ready = states.all { it.installed }
-        LaunchedEffect(revision, source, target, preference, live, requested, ready, draft, installedIds) {
+        LaunchedEffect(source, target, preference, ready, draft.text, installedIds) {
             preview = ""
-            original = ""
             message = R.string.translation_prompt
-            if ((!automatic && !ready) || (!live && !requested)) return@LaunchedEffect
             delay(400)
-            if (live && draft.isEmpty()) {
+            val text = draft.text
+            if (text.isBlank()) {
                 if (automatic) detected = null
                 if (rendered.isNotEmpty()) publish("")
                 return@LaunchedEffect
             }
-            val text = if (live) draft else readText()
-            if (text.isNullOrBlank()) return@LaunchedEffect
-            if (text.length > 2000) {
-                message = R.string.translation_limit
-                return@LaunchedEffect
-            }
+            if (!automatic && !ready) return@LaunchedEffect
             message = R.string.translation_wait
             try {
                 val from = if (automatic) detect(text) else source
@@ -275,11 +289,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                 val translated = OfflineTranslator.translate(normalizeTranslationInput(text, from), path)
                 if (translated.isBlank()) {
                     message = R.string.translation_error
-                } else if (live && draft == text) {
-                    publish(translated)
-                    preview = translated
-                } else if (!live && readText() == text) {
-                    original = text
+                } else if (draft.text == text && publish(translated)) {
                     preview = translated
                 }
             } catch (cancelled: CancellationException) {
@@ -297,23 +307,17 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                 }
                 Language(source, listOf("auto") + sourceLanguages, locale, R.string.translation_source, Modifier.weight(1f)) {
                     source = it
-                    changed()
-                    requested = true
                 }
                 val swap = stringResource(R.string.translation_swap)
                 TextButton(onClick = {
                     val oldTarget = target
                     target = origin ?: return@TextButton
                     source = oldTarget
-                    changed()
-                    requested = true
                 }, enabled = origin != null && chooseTranslationRoute(packages, target, origin, preference, installedIds).isNotEmpty(),
                     modifier = Modifier.semantics { contentDescription = swap }) { Text("⇄") }
                 Language(target, targetLanguages,
                     locale, R.string.translation_target, Modifier.weight(1f)) {
                     target = it
-                    changed()
-                    requested = true
                 }
             }
             if (hasOnnx) {
@@ -323,8 +327,6 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                     Spacer(Modifier.width(6.dp))
                     EngineSelector(preference) {
                         preference = it
-                        changed()
-                        requested = true
                     }
                     if (steps.isNotEmpty()) {
                         Text(steps.map { it.engineName }.distinct().joinToString(" + "),
@@ -333,19 +335,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                     }
                 }
             }
-            if (live) {
-                Text(
-                    draft.ifEmpty { "…" },
-                    modifier = Modifier.fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                        .heightIn(min = 24.dp, max = 60.dp)
-                        .verticalScroll(rememberScrollState()),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
+            DraftField()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val missingState = missing?.status?.value
                 val text = when {
@@ -364,7 +354,8 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                         Text(stringResource(R.string.translation_via), style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurface)
                     }
-                    Text(text, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
+                    if (draft.text.isNotBlank() || missing != null || (origin != null && steps.isEmpty()))
+                        Text(text, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
                 }
                 if (missing != null) {
                     FilledTonalButton(onClick = {
@@ -374,28 +365,73 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                             .putExtra("translation_pairs", steps.map { it.id }.toTypedArray())
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     }) { Text(stringResource(R.string.translation_packages)) }
-                } else {
-                    FilterChip(selected = live, onClick = {
-                        if (live) stopLive() else { live = true; expectedEditor = null }
-                    }, label = { Text(stringResource(R.string.translation_live)) })
-                    Spacer(Modifier.width(4.dp))
-                    if (live) {
-                        // Live output is inserted automatically.
-                    } else if (preview.isEmpty()) {
-                        Button(enabled = automatic || steps.isNotEmpty(), onClick = {
-                            changed()
-                            requested = true
-                        }) { Text(stringResource(R.string.translate)) }
-                    } else {
-                        Button(onClick = {
-                            val result = preview
-                            if (result.isNotEmpty() && readText() == original && connection != null) {
-                                connection.finishComposingText()
-                                if (connection.commitText(result, 1)) close.run() else changed()
-                            } else changed()
-                        }) { Text(stringResource(R.string.translation_insert)) }
-                    }
                 }
+            }
+        }
+    }
+
+    @Composable
+    private fun DraftField() {
+        val color = MaterialTheme.colorScheme.onSurface
+        val hint = stringResource(R.string.translation_input_hint)
+        var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+        val scroll = rememberScrollState()
+        val caret = draft.cursor
+        val text = draft.text
+        // Keep the insertion point in view when the text wraps or the user edits an earlier line.
+        LaunchedEffect(layout, caret, scroll.maxValue) {
+            val result = layout ?: return@LaunchedEffect
+            if (result.layoutInput.text.text != text) return@LaunchedEffect
+            val rect = result.getCursorRect(caret.coerceIn(0, text.length))
+            val viewport = (result.size.height - scroll.maxValue).coerceAtLeast(1)
+            val destination = when {
+                rect.top < scroll.value -> rect.top.toInt()
+                rect.bottom > scroll.value + viewport -> (rect.bottom - viewport).toInt() + 1
+                else -> scroll.value
+            }
+            scroll.scrollTo(destination.coerceIn(0, scroll.maxValue))
+        }
+        Box(
+            Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                .border(1.dp, color.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .heightIn(min = 28.dp, max = 76.dp)
+                .verticalScroll(scroll)
+        ) {
+            // The IME owns this editable buffer; it must not open another input connection.
+            // Drawing the caret ourselves also keeps trailing spaces visible.
+            Text(
+                text = text,
+                color = color,
+                style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
+                onTextLayout = { layout = it },
+                modifier = Modifier.fillMaxWidth()
+                    .semantics {
+                        contentDescription = hint
+                        editableText = AnnotatedString(text)
+                        textSelectionRange = TextRange(caret)
+                    }
+                    .pointerInput(text) {
+                        detectTapGestures { position ->
+                            val result = layout ?: return@detectTapGestures
+                            if (result.layoutInput.text.text == draft.text)
+                                draft = draft.moveTo(result.getOffsetForPosition(position))
+                        }
+                    }
+                    .drawWithContent {
+                        drawContent()
+                        val result = layout ?: return@drawWithContent
+                        if (result.layoutInput.text.text == text) {
+                            val rect = result.getCursorRect(caret.coerceIn(0, text.length))
+                            val x = rect.left.coerceIn(1.dp.toPx(), (size.width - 1.dp.toPx()).coerceAtLeast(1.dp.toPx()))
+                            drawLine(color, Offset(x, rect.top + 2.dp.toPx()),
+                                Offset(x, rect.bottom - 2.dp.toPx()), strokeWidth = 2.dp.toPx())
+                        }
+                    }
+            )
+            if (text.isEmpty()) {
+                Text(hint, modifier = Modifier.padding(start = 7.dp),
+                    color = color.copy(alpha = 0.65f), style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp))
             }
         }
     }

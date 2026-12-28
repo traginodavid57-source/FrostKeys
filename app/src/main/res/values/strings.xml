@@ -84,6 +84,7 @@
     <string name="translation_swap">Swap languages</string>
     <string name="translation_live">Live</string>
     <string name="translation_insert">Insert</string>
+    <string name="translation_input_hint">Type to translate</string>
     <string name="translation_prompt">Type or select text to translate</string>
     <string name="translation_missing">Download %1$s</string>
     <string name="translation_error">Could not translate. Try again.</string>
