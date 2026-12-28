@@ -99,6 +99,7 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String PREF_SOUND_ON = "sound_on";
     public static final String PREF_SUGGEST_EMOJIS = "suggest_emojis";
     public static final String PREF_EMOJI_KITCHEN_MODE = "emoji_kitchen_mode";
+    public static final String PREF_TEXT_STICKERS = "text_stickers";
     public static final String PREF_INLINE_EMOJI_SEARCH = "inline_emoji_search";
     public static final String PREF_SHOW_EMOJI_DESCRIPTIONS = "show_emoji_descriptions";
     public static final String PREF_PERSISTENT_EMOJI_ROW = "persistent_emoji_row";
@@ -266,6 +267,7 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
             add(PREF_LAST_SHOWN_EMOJI_CATEGORY_ID);
             add(PREF_EMOJI_RECENT_KEYS);
             add(PREF_EMOJI_KITCHEN_MODE);
+            add(PREF_TEXT_STICKERS);
             add(PREF_DONT_SHOW_MISSING_DICTIONARY_DIALOG);
             add(PREF_SELECTED_SUBTYPE);
             add(PREF_FROSTED_BLUR_RADIUS);

@@ -634,6 +634,10 @@ public class LatinIME extends InputMethodService implements
                 if (key == null) return;
                 if (Settings.PREF_ALWAYS_INCOGNITO_MODE.equals(key) && sharedPreferences.getBoolean(key, false)) {
                     mKeyboardSwitcher.closeTranslation();
+                    mKeyboardSwitcher.clearTextStickers();
+                }
+                if (Settings.PREF_TEXT_STICKERS.equals(key) && !sharedPreferences.getBoolean(key, true)) {
+                    mKeyboardSwitcher.clearTextStickers();
                 }
                 // Loophole Fix: Differentiate between live redraw and hard reset
                 if (helium314.keyboard.latin.settings.Settings.PREF_FROSTED_GLASS_TRIGGER.equals(key)) {
@@ -1037,6 +1041,7 @@ public class LatinIME extends InputMethodService implements
         sInstance = null;
         mHandler.removeCallbacksAndMessages(null);
         mKeyboardSwitcher.closeTranslation();
+        mKeyboardSwitcher.clearTextStickers();
         mInputLogic.onDestroy();
         mClipboardHistoryManager.onDestroy();
         mDictionaryFacilitator.closeDictionaries();
@@ -1187,6 +1192,7 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onStartInput(final EditorInfo editorInfo, final boolean restarting) {
         mKeyboardSwitcher.closeTranslation();
+        mKeyboardSwitcher.startTextStickerEditor();
         mHandler.onStartInput(editorInfo, restarting);
     }
 
@@ -1201,6 +1207,7 @@ public class LatinIME extends InputMethodService implements
     public void onFinishInputView(final boolean finishingInput) {
         StatsUtils.onFinishInputView();
         mKeyboardSwitcher.closeTranslation();
+        mKeyboardSwitcher.clearTextStickers();
         mHandler.onFinishInputView(finishingInput);
         mStatsUtilsManager.onFinishInputView();
         mGestureConsumer = GestureConsumer.NULL_GESTURE_CONSUMER;
@@ -1209,6 +1216,7 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onFinishInput() {
         mKeyboardSwitcher.closeTranslation();
+        mKeyboardSwitcher.clearTextStickers();
         mHandler.onFinishInput();
     }
 
@@ -1532,6 +1540,7 @@ public class LatinIME extends InputMethodService implements
         mKeyboardSwitcher.onTranslationInputChanged();
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
                 composingSpanStart, composingSpanEnd);
+        mKeyboardSwitcher.onTextStickerSelectionChanged(newSelStart == newSelEnd);
         if (mKeyboardSwitcher.isShowingEmojiPalettes() && mKeyboardSwitcher.getEmojiPalettesView() != null) {
             mKeyboardSwitcher.getEmojiPalettesView().onEmojiKitchenSelectionChanged(newSelStart == newSelEnd);
         }
@@ -1702,8 +1711,9 @@ public class LatinIME extends InputMethodService implements
         }
 
         final int inputHeight = mInputView.getHeight();
-        final int stripHeight = mKeyboardSwitcher.isShowingStripContainer()
-                ? mKeyboardSwitcher.getStripContainer().getHeight() : mKeyboardSwitcher.getTranslationHeight();
+        final int stripHeight = (mKeyboardSwitcher.isShowingStripContainer()
+                ? mKeyboardSwitcher.getStripContainer().getHeight() : mKeyboardSwitcher.getTranslationHeight())
+                + mKeyboardSwitcher.getTextStickerHeight();
         final int persistentEmojiRowHeight = mKeyboardSwitcher.isShowingPersistentEmojiRow() ? mKeyboardSwitcher.getPersistentEmojiRowHeight() : 0;
 
         int keyboardHeight = 0;
@@ -1962,6 +1972,7 @@ public class LatinIME extends InputMethodService implements
         updateStateAfterInputTransaction(completeInputTransaction);
         mKeyboardSwitcher.onEvent(event, getCurrentAutoCapsState(), getCurrentRecapitalizeState());
         mKeyboardSwitcher.onTranslationInputChanged();
+        mKeyboardSwitcher.onTextStickerCodeInput(event.getCodePoint());
         if (mKeyboardSwitcher.isShowingEmojiPalettes() && mKeyboardSwitcher.getEmojiPalettesView() != null) {
             mKeyboardSwitcher.getEmojiPalettesView().onEmojiKitchenInputChanged();
         }
@@ -1977,6 +1988,7 @@ public class LatinIME extends InputMethodService implements
                 mKeyboardSwitcher.getCurrentKeyboardScript());
         mKeyboardSwitcher.onEvent(event, getCurrentAutoCapsState(), getCurrentRecapitalizeState());
         mKeyboardSwitcher.onTranslationInputChanged();
+        mKeyboardSwitcher.onTextStickerTextInput(rawText);
         if (mKeyboardSwitcher.isShowingEmojiPalettes() && mKeyboardSwitcher.getEmojiPalettesView() != null) {
             mKeyboardSwitcher.getEmojiPalettesView().onEmojiKitchenInputChanged();
         }
@@ -2286,6 +2298,7 @@ public class LatinIME extends InputMethodService implements
     @Override
     public boolean onKeyUp(final int keyCode, final KeyEvent keyEvent) {
         if (keyCode == KeyEvent.KEYCODE_BACK && mKeyboardSwitcher.closeTranslation()) return true;
+        if (keyCode == KeyEvent.KEYCODE_BACK && mKeyboardSwitcher.dismissTextStickers()) return true;
         if (keyCode == KeyEvent.KEYCODE_BACK && mKeyboardSwitcher.handleResizeOverlayBack()) {
             return true;
         }

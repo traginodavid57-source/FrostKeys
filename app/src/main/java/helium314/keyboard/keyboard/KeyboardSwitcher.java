@@ -48,6 +48,7 @@ import helium314.keyboard.keyboard.clipboard.ClipboardHistoryView;
 import helium314.keyboard.keyboard.emoji.EmojiPalettesView;
 import helium314.keyboard.keyboard.internal.AiWritingToolsView;
 import helium314.keyboard.latin.translation.BergamotBridge;
+import helium314.keyboard.latin.emojikitchen.TextStickerStrip;
 import helium314.keyboard.latin.translation.TranslationStrip;
 import helium314.keyboard.latin.translation.TranslationStripKt;
 import helium314.keyboard.keyboard.internal.KeyboardState;
@@ -94,6 +95,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     private ClipboardHistoryView mClipboardHistoryView;
     private AiWritingToolsView mAiWritingToolsView;
     private TranslationStrip mTranslation;
+    private TextStickerStrip mTextStickerStrip;
     private AccessPointMenuView mAccessPointMenuView;
     private TextView mFakeToastView;
     private HorizontalScrollView mPersistentEmojiRowScroll;
@@ -265,6 +267,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     }
 
     public void onHideWindow() {
+        clearTextStickers();
         exitResizeMode();
         clearTransitions();
         if (mKeyboardView != null) {
@@ -296,6 +299,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     }
 
     private void transitionToPanel(final View targetPanel, final Runnable action) {
+        if (targetPanel != mKeyboardView) clearTextStickers();
         if (mTranslation != null && targetPanel != mKeyboardView && targetPanel != mTranslation.getView()) {
             closeTranslation();
         }
@@ -504,6 +508,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         if (mLatinIME != null && FloatingKeyboardManager.Companion.isFloatingModeEnabled(mLatinIME)) {
             return;
         }
+        clearTextStickers();
         mResizeModeActive = true;
         suspendResizeOverlayBlur();
         setResizeModeFrostedTint(true);
@@ -1213,6 +1218,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
 
     @Override
     public void setTranslateKeyboard() {
+        clearTextStickers();
         if (closeTranslation()) return;
         if (mKeyboardView == null || mLatinIME.getCurrentInputConnection() == null) return;
         if (!TranslationStripKt.canTranslate(mLatinIME.getCurrentInputEditorInfo(), Settings.getValues().mIncognitoModeEnabled)) {
@@ -1253,6 +1259,45 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
 
     public void onTranslationInputChanged() {
         if (mTranslation != null) mTranslation.changed();
+    }
+
+    public boolean canShowTextStickerStrip() {
+        return mTranslation == null && !isResizeModeActive()
+                && mKeyboardView != null && mKeyboardView.isShown()
+                && isShowingStripContainer()
+                && !isShowingEmojiPalettes() && !isShowingKlipyPalettes()
+                && !isShowingClipboardHistory() && !isShowingAiWritingTools()
+                && !isShowingAccessPointMenu();
+    }
+
+    public void clearTextStickers() {
+        if (mTextStickerStrip != null) mTextStickerStrip.reset();
+    }
+
+    public void startTextStickerEditor() {
+        if (mTextStickerStrip != null) mTextStickerStrip.startEditor();
+    }
+
+    public void onTextStickerCodeInput(int codePoint) {
+        if (mTextStickerStrip != null) mTextStickerStrip.onCodeInput(codePoint);
+    }
+
+    public void onTextStickerTextInput(String text) {
+        if (mTextStickerStrip != null) mTextStickerStrip.onTextInput(text);
+    }
+
+    public void onTextStickerSelectionChanged(boolean collapsed) {
+        if (mTextStickerStrip != null) mTextStickerStrip.onSelectionChanged(collapsed);
+    }
+
+    public int getTextStickerHeight() {
+        return mTextStickerStrip != null && mTextStickerStrip.isShown() ? mTextStickerStrip.getHeight() : 0;
+    }
+
+    public boolean dismissTextStickers() {
+        if (mTextStickerStrip == null || !mTextStickerStrip.isShown()) return false;
+        mTextStickerStrip.dismiss();
+        return true;
     }
 
     public int getTranslationHeight() {
@@ -1402,6 +1447,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
             setMargins(mMainKeyboardFrame.findViewById(R.id.persistent_emoji_row_divider), sideOffset, 0, sideOffset);
         }
         setMargins(mStripContainer, sideOffset, stripVisible && !emojiRowVisible ? topOffset : 0, sideOffset);
+        setMargins(mTextStickerStrip, sideOffset, 0, sideOffset);
         setMargins(mKeyboardViewWrapper, 0, enabled && !stripVisible && !emojiRowVisible ? topOffset : 0, 0);
     }
 
@@ -1857,6 +1903,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     }
 
     public void deallocateMemory() {
+        clearTextStickers();
         closeTranslation();
         if (mKeyboardView != null) {
             mKeyboardView.cancelAllOngoingEvents();
@@ -1884,6 +1931,10 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
 
     @SuppressLint("InflateParams")
     public View onCreateInputView(@NonNull Context displayContext, final boolean isHardwareAcceleratedDrawingEnabled) {
+        if (mTextStickerStrip != null) {
+            mTextStickerStrip.dispose();
+            mTextStickerStrip = null;
+        }
         closeTranslation();
         if (mKeyboardView != null) {
             mKeyboardView.closing();
@@ -1938,6 +1989,11 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         mClipboardStripScrollView = mCurrentInputView.findViewById(R.id.clipboard_strip_scroll_view);
         mSuggestionStripView = mCurrentInputView.findViewById(R.id.suggestion_strip_view);
         mStripContainer = mCurrentInputView.findViewById(R.id.strip_container);
+        mTextStickerStrip = new TextStickerStrip(mThemeContext, mLatinIME);
+        final ViewGroup mainFrame = (ViewGroup) mMainKeyboardFrame;
+        mainFrame.addView(mTextStickerStrip, mainFrame.indexOfChild(mStripContainer) + 1,
+                new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT));
         mPersistentEmojiRowScroll = mCurrentInputView.findViewById(R.id.persistent_emoji_row_scroll);
         mPersistentEmojiRowContainer = mCurrentInputView.findViewById(R.id.persistent_emoji_row_container);
 

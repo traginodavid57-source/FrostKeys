@@ -84,6 +84,7 @@ fun TextCorrectionScreen(
         if (suggestionsEnabled) Settings.PREF_USE_5_WORD_SUGGESTION_CHIPS else null,
         if (suggestionsEnabled || autocorrectEnabled) Settings.PREF_SUGGEST_EMOJIS else null,
         Settings.PREF_EMOJI_KITCHEN_MODE,
+        Settings.PREF_TEXT_STICKERS,
         if (suggestionsEnabled || autocorrectEnabled) Settings.PREF_INLINE_EMOJI_SEARCH else null,
         Settings.PREF_KEY_USE_PERSONALIZED_DICTS,
         Settings.PREF_BIGRAM_PREDICTIONS,
@@ -277,6 +278,9 @@ fun createCorrectionSettings(context: Context) = listOf(
         context, Settings.PREF_SUGGEST_EMOJIS, R.string.suggest_emojis, R.string.suggest_emojis_summary
     ) {
         SwitchPreferenceWithEmojiDictWarning(it, Defaults.PREF_SUGGEST_EMOJIS)
+    },
+    Setting(context, Settings.PREF_TEXT_STICKERS, R.string.text_stickers_title, R.string.text_stickers_summary) {
+        SwitchPreference(it, Defaults.PREF_TEXT_STICKERS)
     },
     Setting(context, Settings.PREF_EMOJI_KITCHEN_MODE, R.string.emoji_kitchen_title, R.string.emoji_kitchen_auto_summary) { setting ->
         val onlineDescription = stringResource(R.string.emoji_kitchen_auto_summary)

@@ -57,6 +57,7 @@ object Defaults {
     const val PREF_SOUND_ON = false
     const val PREF_SUGGEST_EMOJIS = true
     const val PREF_EMOJI_KITCHEN_MODE = "offline"
+    const val PREF_TEXT_STICKERS = true
     const val PREF_INLINE_EMOJI_SEARCH = true
     const val PREF_SHOW_EMOJI_DESCRIPTIONS = true
     const val PREF_PERSISTENT_EMOJI_ROW = false
