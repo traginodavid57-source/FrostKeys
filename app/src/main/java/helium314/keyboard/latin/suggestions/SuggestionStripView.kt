@@ -22,6 +22,7 @@ import android.text.TextUtils
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.GestureDetector
+import android.view.Gravity
 import android.view.GestureDetector.SimpleOnGestureListener
 import android.view.DragEvent
 import android.view.View.DragShadowBuilder
@@ -194,6 +195,15 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private val pinnedKeys: ComposeView = findViewById(R.id.pinned_keys_container)
     private val suggestionsStrip: ViewGroup = findViewById(R.id.suggestions_strip)
     private val persistentToolbarKey: ImageButton = findViewById(R.id.persistent_toolbar_key)
+    private val textStickerButton = ImageButton(context).apply {
+        setImageResource(R.drawable.ic_tab_stickers)
+        isVisible = false
+        isFocusable = true
+        contentDescription = context.getString(R.string.text_stickers_open)
+        isHapticFeedbackEnabled = false
+        isSoundEffectsEnabled = false
+    }
+
 
     private var composeLifecycleOwner: ComposeLifecycleOwner? = null
     private val slotsState = mutableStateOf<List<Any>>(emptyList())
@@ -256,6 +266,16 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             applyAlphabetIconTint(it, colors)
             applySpecialKeyCircleBackground(it, colors)
         }
+        // Separate from the dynamic word/chip containers, so a prediction refresh cannot remove it.
+        findViewById<LinearLayout>(R.id.suggestions_strip_wrapper)?.let { wrapper ->
+            wrapper.addView(textStickerButton, wrapper.indexOfChild(suggestionsMiddleContainer),
+                LinearLayout.LayoutParams(40.dpToPx(resources), 40.dpToPx(resources)).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    marginEnd = 2.dpToPx(resources)
+                })
+        }
+        applyAlphabetIconTint(textStickerButton, colors)
+        applySpecialKeyCircleBackground(textStickerButton, colors)
         val pinnedDropListener = View.OnDragListener { target, event -> onPinnedToolbarDrag(target, event) }
         suggestionsMiddleContainer.setOnDragListener(pinnedDropListener)
         suggestionsStrip.setOnDragListener(pinnedDropListener)
@@ -983,12 +1003,38 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         persistentToolbarKey.isVisible = key != ToolbarKey.VOICE || settingsValues.mShowsVoiceInputKey
     }
 
+    /** Keep the toolbar at its usual height until the user explicitly opens the gallery. */
+    fun setTextStickerAction(action: (() -> Unit)?, expanded: Boolean) {
+        val visible = action != null
+        val changed = textStickerButton.isVisible != visible
+        textStickerButton.isSelected = expanded
+        textStickerButton.contentDescription = context.getString(
+            if (expanded) R.string.text_stickers_close else R.string.text_stickers_open)
+        textStickerButton.setOnClickListener(if (action == null) null else View.OnClickListener {
+            AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, this, HapticEvent.KEY_PRESS)
+            action()
+        })
+        textStickerButton.isVisible = visible
+        if (changed) {
+            // Word suggestions calculate text widths using the measured middle container.
+            // Reflow after adding/removing the button without replacing external suggestions.
+            suggestionsMiddleContainer.doOnNextLayout {
+                if (!isExternalSuggestionVisible && !isPinnedToolbarDragActive &&
+                    (suggestionsStrip.isShown || suggestionsChipScroll.isShown)) {
+                    setSuggestions(suggestedWords, direction != 1)
+                }
+            }
+        }
+    }
+
     fun updateThemeColors(colors: Colors) {
         colors.setBackground(this, ColorType.STRIP_BACKGROUND)
         findViewById<ImageButton>(R.id.access_point_trigger_btn)?.let {
             applyAlphabetIconTint(it, colors)
             applySpecialKeyCircleBackground(it, colors)
         }
+        applyAlphabetIconTint(textStickerButton, colors)
+        applySpecialKeyCircleBackground(textStickerButton, colors)
         updatePersistentToolbarKey()
         colorsState.value = colors
         invalidate()

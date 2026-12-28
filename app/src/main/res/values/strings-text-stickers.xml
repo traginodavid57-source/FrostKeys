@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="text_stickers_title">Text stickers</string>
-    <string name="text_stickers_summary">Suggest up to 12 text stickers after sentence punctuation. Generated on your device.</string>
+    <string name="text_stickers_summary">Show a sticker button after sentence punctuation. Tap to browse 20 designs generated offline.</string>
+    <string name="text_stickers_open">Open text stickers</string>
+    <string name="text_stickers_loading">Creating stickers…</string>
     <string name="text_stickers_close">Close text stickers</string>
     <string name="text_stickers_send">Send text sticker %1$d</string>
     <string name="text_stickers_undo">Restore text</string>

@@ -23,6 +23,7 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.suggestions.SuggestionStripView
 import helium314.keyboard.latin.utils.dpToPx
 import helium314.keyboard.latin.utils.prefs
 import kotlinx.coroutines.CancellationException
@@ -37,7 +38,9 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** A separate, optional sticker row that never replaces the normal suggestion strip. */
-class TextStickerStrip(context: Context, private val ime: LatinIME) : LinearLayout(context) {
+class TextStickerStrip(
+    context: Context, private val ime: LatinIME, private val suggestionStrip: SuggestionStripView?
+) : LinearLayout(context) {
     private data class Snapshot(
         val connection: InputConnection, val editor: EditorInfo,
         val before: String, val phrase: TextStickerPhrase
@@ -57,6 +60,7 @@ class TextStickerStrip(context: Context, private val ime: LatinIME) : LinearLayo
     private var dismissed: String? = null
     private var undo: Undo? = null
     private var sending = false
+    private var galleryOpen = false
     private var previousSpace = false
 
     private val colors get() = Settings.getValues().mColors
@@ -91,7 +95,7 @@ class TextStickerStrip(context: Context, private val ime: LatinIME) : LinearLayo
         context.prefs().getBoolean(Settings.PREF_TEXT_STICKERS, Defaults.PREF_TEXT_STICKERS)
 
     private fun permitted(): Boolean {
-        if (!enabled() || !isAttachedToWindow || !ime.isInputViewShown ||
+        if (!enabled() || !isAttachedToWindow || !ime.isInputViewShown || suggestionStrip?.isShown != true ||
             !KeyboardSwitcher.getInstance().canShowTextStickerStrip() ||
             Settings.getValues().mIncognitoModeEnabled ||
             context.prefs().getBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, false)) return false
@@ -197,6 +201,36 @@ class TextStickerStrip(context: Context, private val ime: LatinIME) : LinearLayo
         hide()
         dismissed = null
         current = snapshot
+        updateStickerButton()
+    }
+
+    private fun updateStickerButton() {
+        val action: (() -> Unit)? = if (current != null) ({ toggleGallery() }) else null
+        suggestionStrip?.setTextStickerAction(action, galleryOpen)
+    }
+
+    private fun toggleGallery() {
+        val snapshot = current ?: return
+        if (!matches(snapshot)) {
+            hide()
+            return
+        }
+        if (galleryOpen) {
+            dismiss()
+            return
+        }
+        // Nothing is rendered until the user taps the action in the suggestion strip.
+        galleryOpen = true
+        updateStickerButton()
+        styleClose()
+        val loading = TextView(context).apply {
+            text = context.getString(R.string.text_stickers_loading)
+            setTextColor(colors.get(ColorType.KEY_TEXT))
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(8.dpToPx(resources), 0, 8.dpToPx(resources), 0)
+        }
+        items.addView(loading, LayoutParams(LayoutParams.WRAP_CONTENT, 82.dpToPx(resources)))
+        visibility = VISIBLE
         val token = generation
         render = scope.launch {
             try {
@@ -204,11 +238,12 @@ class TextStickerStrip(context: Context, private val ime: LatinIME) : LinearLayo
                     val bitmap = withContext(Dispatchers.Default) {
                         TextStickerRenderer.render(snapshot.phrase.text, style, 256)
                     }
-                    if (token != generation || !matches(snapshot)) {
+                    if (token != generation || !galleryOpen || !matches(snapshot)) {
                         bitmap.recycle()
                         if (token == generation) hide()
                         return@launch
                     }
+                    if (style == 0) items.removeView(loading)
                     items.addView(ImageView(context).apply {
                         scaleType = ImageView.ScaleType.FIT_CENTER
                         setImageBitmap(bitmap)
@@ -217,15 +252,15 @@ class TextStickerStrip(context: Context, private val ime: LatinIME) : LinearLayo
                         isFocusable = true
                         setOnClickListener { send(snapshot, token, style) }
                     }, LayoutParams(82.dpToPx(resources), 82.dpToPx(resources)).apply { marginEnd = 4.dpToPx(resources) })
-                    if (visibility != VISIBLE) {
-                        styleClose()
-                        visibility = VISIBLE
-                    }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                if (token == generation) hide()
+                if (token == generation) {
+                    collapseGallery()
+                    updateStickerButton()
+                    Toast.makeText(context, R.string.emoji_kitchen_load_error, Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
@@ -239,23 +274,35 @@ class TextStickerStrip(context: Context, private val ime: LatinIME) : LinearLayo
         }
     }
 
-    private fun hide() {
+    private fun collapseGallery() {
         generation++
         render?.cancel()
         render = null
-        current = null
+        galleryOpen = false
         sending = false
         items.removeAllViews()
         scroll.scrollTo(0, 0)
         visibility = GONE
     }
 
+    private fun hide() {
+        current = null
+        collapseGallery()
+        updateStickerButton()
+    }
+
     fun dismiss() {
-        dismissed = current?.phrase?.text
         undo = null
         refresh?.cancel()
         pendingTrigger = false
-        hide()
+        val snapshot = current
+        if (snapshot != null && matches(snapshot)) {
+            // Close the gallery but keep the button available for the same sentence.
+            collapseGallery()
+            updateStickerButton()
+        } else {
+            hide()
+        }
     }
 
     fun reset() {

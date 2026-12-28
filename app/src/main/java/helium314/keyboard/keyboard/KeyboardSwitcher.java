@@ -1989,7 +1989,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         mClipboardStripScrollView = mCurrentInputView.findViewById(R.id.clipboard_strip_scroll_view);
         mSuggestionStripView = mCurrentInputView.findViewById(R.id.suggestion_strip_view);
         mStripContainer = mCurrentInputView.findViewById(R.id.strip_container);
-        mTextStickerStrip = new TextStickerStrip(mThemeContext, mLatinIME);
+        mTextStickerStrip = new TextStickerStrip(mThemeContext, mLatinIME, mSuggestionStripView);
         final ViewGroup mainFrame = (ViewGroup) mMainKeyboardFrame;
         mainFrame.addView(mTextStickerStrip, mainFrame.indexOfChild(mStripContainer) + 1,
                 new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,

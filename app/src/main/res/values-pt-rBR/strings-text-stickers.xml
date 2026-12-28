@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="text_stickers_title">Figurinhas de texto</string>
-    <string name="text_stickers_summary">Sugere até 12 figurinhas ao terminar uma frase com pontuação. Geração offline no dispositivo.</string>
+    <string name="text_stickers_summary">Mostra um botão de figurinhas ao terminar uma frase com pontuação. Toque para ver 20 estilos gerados offline.</string>
+    <string name="text_stickers_open">Abrir figurinhas de texto</string>
+    <string name="text_stickers_loading">Gerando figurinhas…</string>
     <string name="text_stickers_close">Fechar figurinhas de texto</string>
     <string name="text_stickers_send">Enviar figurinha de texto %1$d</string>
     <string name="text_stickers_undo">Restaurar texto</string>

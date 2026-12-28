@@ -34,7 +34,7 @@ class TextStickerTest {
         assertNull(textStickerPhrase("Oi!\n"))
     }
 
-    @Test fun twelveDistinctStylesHaveTransparentCornersAndVisibleArtwork() {
+    @Test fun twentyDistinctStylesIncludeEightWithoutBackground() {
         val checksums = HashSet<Int>()
         repeat(TEXT_STICKER_STYLE_COUNT) { style ->
             val bitmap = TextStickerRenderer.render("Tudo bem com vc?", style, 256)
@@ -42,14 +42,20 @@ class TextStickerTest {
                 assertEquals(256, bitmap.width)
                 assertEquals(256, bitmap.height)
                 assertEquals(0, Color.alpha(bitmap.getPixel(0, 0)))
-                assertTrue(Color.alpha(bitmap.getPixel(128, 128)) > 0)
+                if (style < TEXT_STICKER_TRANSPARENT_STYLE_COUNT) {
+                    // The side of the text area, inside the old badge bounds, is truly transparent.
+                    assertEquals(0, Color.alpha(bitmap.getPixel(30, 128)))
+                } else {
+                    assertTrue(Color.alpha(bitmap.getPixel(128, 128)) > 0)
+                }
                 val pixels = IntArray(bitmap.width * bitmap.height)
                 bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                assertTrue(pixels.count { Color.alpha(it) > 0 } > 200)
                 checksums.add(pixels.contentHashCode())
             } finally {
                 bitmap.recycle()
             }
         }
-        assertEquals(12, checksums.size)
+        assertEquals(20, checksums.size)
     }
 }
