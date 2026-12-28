@@ -1712,8 +1712,8 @@ public class LatinIME extends InputMethodService implements
 
         final int inputHeight = mInputView.getHeight();
         final int stripHeight = (mKeyboardSwitcher.isShowingStripContainer()
-                ? mKeyboardSwitcher.getStripContainer().getHeight() : mKeyboardSwitcher.getTranslationHeight())
-                + mKeyboardSwitcher.getTextStickerHeight();
+                ? mKeyboardSwitcher.getStripContainer().getHeight() : 0)
+                + mKeyboardSwitcher.getTranslationHeight() + mKeyboardSwitcher.getTextStickerHeight();
         final int persistentEmojiRowHeight = mKeyboardSwitcher.isShowingPersistentEmojiRow() ? mKeyboardSwitcher.getPersistentEmojiRowHeight() : 0;
 
         int keyboardHeight = 0;

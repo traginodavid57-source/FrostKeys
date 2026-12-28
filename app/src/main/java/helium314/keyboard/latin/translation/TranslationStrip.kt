@@ -5,6 +5,7 @@ import android.app.Dialog
 import android.content.Intent
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -20,6 +21,7 @@ import com.optimaize.langdetect.LanguageDetector
 import com.optimaize.langdetect.LanguageDetectorBuilder
 import com.optimaize.langdetect.ngram.NgramExtractors
 import com.optimaize.langdetect.profiles.LanguageProfileReader
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -78,7 +80,11 @@ internal fun canTranslate(info: EditorInfo?, incognito: Boolean): Boolean {
     }
 }
 
-class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
+class TranslationStrip(
+    private val ime: LatinIME,
+    private val close: Runnable,
+    private val onFocusChanged: Runnable,
+) {
     val view = ComposeView(ime)
     private var colors by mutableStateOf(Settings.getValues().mColors)
     private var preview by mutableStateOf("")
@@ -89,20 +95,67 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
     private var publishing = false
     private var sourceFocused by mutableStateOf(true)
     private var choiceDialog: Dialog? = null
+    private var publishedDraftText: String? = null
+    private var finishRequested = false
+    private var confirmationAttempt by mutableIntStateOf(0)
+    private var sourceRevision by mutableIntStateOf(0)
 
     fun isSourceFocused(): Boolean = active && sourceFocused
+
+    // On Android 12+, tell the receiving editor which field is receiving typing.
+    // Editors that support this API hide their cursor while the IME consumes input.
+    private fun setEditorCursorConsumption(consumes: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching { connection?.setImeConsumesInput(consumes) }
+        }
+    }
+
+    private fun notifyFocusChanged() {
+        setEditorCursorConsumption(sourceFocused)
+        view.post { if (active) onFocusChanged.run() }
+    }
+
+    private fun updateDraft(value: TranslationDraft) {
+        if (draft.text != value.text) {
+            finishRequested = false
+            sourceRevision++
+        }
+        draft = value
+    }
+
+    private fun invalidateTranslation() {
+        publishedDraftText = null
+        finishRequested = false
+        sourceRevision++
+    }
+
+    private fun confirmTranslation() {
+        if (!prepareEditor()) return
+        if (canFinishTranslation(draft.text, rendered, publishedDraftText)) {
+            focusApp()
+            return
+        }
+        // The last keystroke may still be in the debounce window. Wait for that
+        // exact revision instead of clearing a draft whose output is still stale.
+        if (!finishRequested) {
+            finishRequested = true
+            confirmationAttempt++
+        }
+    }
 
     // Leaving the source field finalizes any already-published output without
     // letting a delayed translation overwrite a new app selection.
     private fun focusApp() {
         sourceFocused = false
         resetDraft()
+        notifyFocusChanged()
     }
 
     private fun focusSource() {
         if (!active || sourceFocused) return
         sourceFocused = true
         startWithSelection()
+        if (sourceFocused) notifyFocusChanged()
     }
 
     private fun editorSnapshot(): Triple<String, Int, Int>? {
@@ -131,7 +184,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
     fun acceptText(text: String): Boolean {
         if (!isSourceFocused() || !canTranslate(ime.currentInputEditorInfo, Settings.getValues().mIncognitoModeEnabled)) return false
         if (!prepareEditor()) return false
-        draft = draft.insert(text)
+        updateDraft(draft.insert(text))
         return true
     }
 
@@ -141,7 +194,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
             KeyCode.DELETE, KeyCode.ARROW_LEFT, KeyCode.ARROW_RIGHT, KeyCode.ARROW_UP, KeyCode.ARROW_DOWN,
             KeyCode.CLIPBOARD_SELECT_ALL, KeyCode.MOVE_START_OF_LINE, KeyCode.MOVE_END_OF_LINE -> {
                 if (!prepareEditor()) return false
-                draft = when (code) {
+                updateDraft(when (code) {
                     KeyCode.DELETE -> draft.deleteBackward()
                     KeyCode.CLIPBOARD_SELECT_ALL -> draft.select(0, draft.text.length)
                     KeyCode.ARROW_UP -> draft.moveLine(-1)
@@ -149,10 +202,14 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                     KeyCode.MOVE_START_OF_LINE -> draft.moveLineEdge(false)
                     KeyCode.MOVE_END_OF_LINE -> draft.moveLineEdge(true)
                     else -> draft.moveByCodePoint(if (code == KeyCode.ARROW_LEFT) -1 else 1)
-                }
+                })
                 return true
             }
-            10, KeyCode.SHIFT_ENTER -> return acceptText("\n")
+            10 -> {
+                confirmTranslation()
+                return true
+            }
+            KeyCode.SHIFT_ENTER -> return acceptText("\n")
         }
         if (code in 32..0x10ffff && Character.isValidCodePoint(code) && code !in 0xd800..0xdfff)
             return acceptText(String(Character.toChars(code)))
@@ -161,6 +218,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
 
     private fun resetDraft() {
         draft = TranslationDraft()
+        invalidateTranslation()
         rendered = ""
         expectedEditor = null
         preview = ""
@@ -177,7 +235,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
         val text = connection?.getSelectedText(0)?.toString() ?: return
         if (text.isEmpty() || text.length > TRANSLATION_DRAFT_LIMIT) return
         if (editorSnapshot() != snapshot) { focusApp(); return }
-        draft = TranslationDraft(text)
+        updateDraft(TranslationDraft(text))
     }
 
     private fun publish(text: String): Boolean {
@@ -238,6 +296,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
 
     init {
         startWithSelection()
+        if (sourceFocused) notifyFocusChanged()
         view.setContent {
             val palette = lightColorScheme(
                 onSurface = Color(colors.get(ColorType.KEY_TEXT)),
@@ -259,6 +318,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
     }
 
     fun dispose() {
+        setEditorCursorConsumption(false)
         active = false
         choiceDialog?.dismiss()
         choiceDialog = null
@@ -298,38 +358,60 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
         var message by remember { mutableIntStateOf(R.string.translation_prompt) }
 
         val ready = states.all { it.installed }
-        LaunchedEffect(source, target, preference, ready, draft.text, installedIds, sourceFocused) {
+        LaunchedEffect(source, target, preference, ready, installedIds, sourceFocused, sourceRevision, confirmationAttempt) {
             if (!sourceFocused) return@LaunchedEffect
+            val revision = sourceRevision
             preview = ""
             message = R.string.translation_prompt
-            delay(400)
+            if (!finishRequested) delay(400)
+            if (revision != sourceRevision) return@LaunchedEffect
             val text = draft.text
             if (text.isBlank()) {
                 if (automatic) detected = null
-                if (rendered.isNotEmpty()) publish("")
+                if (rendered.isEmpty() || publish("")) {
+                    publishedDraftText = text
+                    if (finishRequested) focusApp()
+                } else finishRequested = false
                 return@LaunchedEffect
             }
-            if (!automatic && !ready) return@LaunchedEffect
+            if (!automatic && !ready) {
+                finishRequested = false
+                return@LaunchedEffect
+            }
             message = R.string.translation_wait
             try {
                 val from = if (automatic) detect(text) else source
+                if (revision != sourceRevision || !sourceFocused) return@LaunchedEffect
                 if (from == null) {
                     detected = null
                     message = R.string.translation_uncertain
+                    finishRequested = false
                     return@LaunchedEffect
                 }
                 detected = from
                 val path = chooseTranslationRoute(packages, from, target, preference, installedIds)
-                if (path.isEmpty() || path.any { !it.status.value.installed }) return@LaunchedEffect
-                val translated = OfflineTranslator.translate(normalizeTranslationInput(text, from), path)
+                // Identical languages need no model; keep the original text.
+                if (from != target && (path.isEmpty() || path.any { !it.status.value.installed })) {
+                    finishRequested = false
+                    return@LaunchedEffect
+                }
+                val translated = if (from == target) text
+                    else OfflineTranslator.translate(normalizeTranslationInput(text, from), path)
+                if (revision != sourceRevision || !sourceFocused) return@LaunchedEffect
                 if (translated.isBlank()) {
                     message = R.string.translation_error
+                    finishRequested = false
                 } else if (sourceFocused && draft.text == text && publish(translated)) {
+                    publishedDraftText = text
                     preview = translated
+                    if (finishRequested) focusApp()
+                } else {
+                    finishRequested = false
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
+                finishRequested = false
                 message = R.string.translation_error
             }
         }
@@ -341,6 +423,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                     Text("×", style = MaterialTheme.typography.titleLarge)
                 }
                 Language(source, listOf("auto") + sourceLanguages, locale, R.string.translation_source, Modifier.weight(1f)) {
+                    if (source != it) invalidateTranslation()
                     source = it
                 }
                 val swap = stringResource(R.string.translation_swap)
@@ -348,10 +431,12 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                     val oldTarget = target
                     target = origin ?: return@TextButton
                     source = oldTarget
+                    invalidateTranslation()
                 }, enabled = origin != null && chooseTranslationRoute(packages, target, origin, preference, installedIds).isNotEmpty(),
                     modifier = Modifier.semantics { contentDescription = swap }) { Text("⇄") }
                 Language(target, targetLanguages,
                     locale, R.string.translation_target, Modifier.weight(1f)) {
+                    if (target != it) invalidateTranslation()
                     target = it
                 }
             }
@@ -361,6 +446,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                         color = MaterialTheme.colorScheme.onSurface)
                     Spacer(Modifier.width(6.dp))
                     EngineSelector(preference) {
+                        if (preference != it) invalidateTranslation()
                         preference = it
                     }
                     if (steps.isNotEmpty()) {
@@ -374,22 +460,22 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val missingState = missing?.status?.value
                 val text = when {
-                    origin != null && steps.isEmpty() -> stringResource(R.string.translation_no_pair)
+                    origin != null && origin != target && steps.isEmpty() -> stringResource(R.string.translation_no_pair)
                     missingState?.busy == true -> missingState.progress?.let { "$it%" } ?: "…"
                     missing != null -> stringResource(R.string.translation_missing, missing.label(locale) + " · " + missing.engineName)
                     preview.isNotEmpty() -> preview
                     else -> stringResource(message)
                 }
                 Column(Modifier.weight(1f).heightIn(max = 74.dp).verticalScroll(rememberScrollState())) {
-                    if (automatic && origin != null) {
+                    if (sourceFocused && automatic && origin != null && preview.isEmpty()) {
                         Text(languageName(origin, locale), style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurface)
                     }
-                    if (steps.size == 2) {
+                    if (sourceFocused && steps.size == 2 && preview.isEmpty()) {
                         Text(stringResource(R.string.translation_via), style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurface)
                     }
-                    if (draft.text.isNotBlank() || missing != null || (origin != null && steps.isEmpty()))
+                    if (missing != null || (sourceFocused && draft.text.isNotBlank() && preview.isEmpty()))
                         Text(text, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
                 }
                 if (missing != null) {
@@ -424,12 +510,13 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                     value = TextFieldValue(draft.text, TextRange(draft.selectionStart, draft.cursor)),
                     onValueChange = { value ->
                         if (sourceFocused && value.text.length <= TRANSLATION_DRAFT_LIMIT && prepareEditor())
-                            draft = TranslationDraft(value.text).select(value.selection.start, value.selection.end)
+                            updateDraft(TranslationDraft(value.text).select(value.selection.start, value.selection.end))
                     },
                     modifier = Modifier.weight(1f).padding(vertical = 4.dp)
                         .focusRequester(requester)
                         .onFocusChanged { if (it.isFocused && !sourceFocused) focusSource() }
-                        .border(1.dp, if (sourceFocused) accent else color.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                        .background(color.copy(alpha = 0.07f), RoundedCornerShape(10.dp))
+                        .border(1.dp, if (sourceFocused) accent else Color.Transparent, RoundedCornerShape(10.dp))
                         .semantics { contentDescription = hint },
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = color),
                     cursorBrush = SolidColor(if (sourceFocused) accent else Color.Transparent),
@@ -443,13 +530,6 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                         }
                     }
                 )
-            }
-            // Android does not report a tap at the app's existing cursor in every editor.
-            // This is an explicit fallback that keeps the translation panel open.
-            if (sourceFocused) {
-                TextButton(onClick = ::focusApp) {
-                    Text(stringResource(R.string.translation_type_in_app), maxLines = 1)
-                }
             }
         }
     }

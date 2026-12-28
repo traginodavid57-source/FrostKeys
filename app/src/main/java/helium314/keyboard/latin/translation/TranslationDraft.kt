@@ -62,3 +62,7 @@ internal data class TranslationDraft(
         return TranslationDraft(text.removeRange(previous, cursor), previous)
     }
 }
+
+/** A confirmation must not finalize a stale translation while the latest draft is still pending. */
+internal fun canFinishTranslation(draftText: String, rendered: String, publishedDraftText: String?): Boolean =
+    publishedDraftText == draftText || (draftText.isBlank() && rendered.isEmpty())

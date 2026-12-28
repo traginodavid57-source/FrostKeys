@@ -62,6 +62,7 @@ import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.RichInputMethodManager;
 import helium314.keyboard.latin.RichInputMethodSubtype;
 import helium314.keyboard.latin.WordComposer;
+import helium314.keyboard.latin.common.Constants;
 import helium314.keyboard.latin.settings.Settings;
 import helium314.keyboard.latin.settings.SettingsValues;
 import helium314.keyboard.latin.suggestions.SuggestionStripView;
@@ -95,6 +96,8 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     private ClipboardHistoryView mClipboardHistoryView;
     private AiWritingToolsView mAiWritingToolsView;
     private TranslationStrip mTranslation;
+    private static final KeyboardLayoutSet.InternalAction TRANSLATION_ACTION =
+            new KeyboardLayoutSet.InternalAction(Constants.CODE_ENTER, "!icon/done_key");
     private TextStickerStrip mTextStickerStrip;
     private AccessPointMenuView mAccessPointMenuView;
     private TextView mFakeToastView;
@@ -218,6 +221,8 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         clearCachedPersistentEmojis();
         final KeyboardLayoutSet.Builder builder = new KeyboardLayoutSet.Builder(
                 mThemeContext, editorInfo);
+        final KeyboardLayoutSet.InternalAction effectiveAction = internalAction == null && isTranslationSourceFocused()
+                ? TRANSLATION_ACTION : internalAction;
         final int keyboardWidth = ResourceUtils.getKeyboardWidth(mThemeContext, settingsValues);
         final RichInputMethodSubtype currentSubtype = mRichImm.getCurrentSubtype();
         final int keyboardHeight = ResourceUtils.getKeyboardHeightForLocale(
@@ -233,7 +238,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                 .setEmojiKeyEnabled(settingsValues.mShowsEmojiKey)
                 .setSplitLayoutEnabled(settingsValues.mIsSplitKeyboardEnabled)
                 .setOneHandedModeEnabled(oneHandedModeEnabled)
-                .setInternalAction(internalAction)
+                .setInternalAction(effectiveAction)
                 .build();
         try {
             mState.onLoadKeyboard(currentAutoCapsState, currentRecapitalizeState, oneHandedModeEnabled);
@@ -437,6 +442,9 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         if (animate || oldKeyboard == null || toggleState != KeyboardSwitchState.OTHER) {
             return false;
         }
+        if (!java.util.Objects.equals(oldKeyboard.mId.mInternalAction, newKeyboard.mId.mInternalAction)) {
+            return false;
+        }
         if (!oldKeyboard.mId.isAlphabetKeyboard() || !newKeyboard.mId.isAlphabetKeyboard()) {
             return false;
         }
@@ -469,6 +477,11 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     public void resetKeyboardStateToAlphabet(final int currentAutoCapsState,
             @Nullable final RecapitalizeMode currentRecapitalizeState) {
         if (isShowingAiWritingTools()) {
+            return;
+        }
+        if (mTranslation == null && getKeyboard() != null
+                && TRANSLATION_ACTION.equals(getKeyboard().mId.mInternalAction)) {
+            reloadMainKeyboard();
             return;
         }
         mState.onResetKeyboardStateToAlphabet(currentAutoCapsState, currentRecapitalizeState);
@@ -1084,7 +1097,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         final boolean emojiSearchActive = mEmojiPalettesView != null && mEmojiPalettesView.isSearchMode();
         final int stripVisibility = (klipySearchActive || emojiSearchActive) ? View.GONE
                 : (mLatinIME.hasSuggestionStripView() ? View.VISIBLE : View.GONE);
-        mStripContainer.setVisibility(mTranslation == null ? stripVisibility : View.GONE);
+        mStripContainer.setVisibility(isTranslationSourceFocused() ? View.GONE : stripVisibility);
         PointerTracker.switchTo(mKeyboardView);
         mKeyboardView.setVisibility(visibility);
         // The visibility of {@link #mKeyboardView} must be aligned with {@link
@@ -1231,12 +1244,12 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         }
         mState.onResetKeyboardStateToAlphabet(mLatinIME.getCurrentAutoCapsState(), mLatinIME.getCurrentRecapitalizeState());
         if (mKeyboardView.getVisibility() != View.VISIBLE) setAlphabetKeyboard();
-        mTranslation = new TranslationStrip(mLatinIME, this::closeTranslation);
+        mTranslation = new TranslationStrip(mLatinIME, this::closeTranslation, this::onTranslationFocusChanged);
         final ViewGroup frame = (ViewGroup) mMainKeyboardFrame;
         final View strip = mTranslation.getView();
         transitionToPanel(strip, () -> {
             mStripContainer.setVisibility(View.GONE);
-            frame.addView(strip, frame.indexOfChild(mStripContainer) + 1);
+            frame.addView(strip, frame.indexOfChild(mStripContainer));
         });
     }
 
@@ -1246,7 +1259,23 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         ((ViewGroup) mMainKeyboardFrame).removeView(mTranslation.getView());
         mTranslation = null;
         mStripContainer.setVisibility(mLatinIME.hasSuggestionStripView() ? View.VISIBLE : View.GONE);
+        // Avoid reloading during a panel transition or input-window teardown.
+        if (mKeyboardView != null) mKeyboardView.post(() -> {
+            if (mTranslation == null && mKeyboardView != null && mKeyboardView.isShown() && mLatinIME.isInputViewShown()
+                    && getKeyboard() != null && TRANSLATION_ACTION.equals(getKeyboard().mId.mInternalAction)) {
+                reloadMainKeyboard();
+            }
+        });
         return true;
+    }
+
+    private void onTranslationFocusChanged() {
+        if (mTranslation == null || mKeyboardView == null || !mTranslation.getView().isAttachedToWindow()) return;
+        final boolean translating = isTranslationSourceFocused();
+        mStripContainer.setVisibility(!translating && mLatinIME.hasSuggestionStripView() ? View.VISIBLE : View.GONE);
+        reloadMainKeyboard();
+        if (!translating) mLatinIME.setNeutralSuggestionStrip();
+        if (mCurrentInputView != null) mCurrentInputView.requestLayout();
     }
 
     public boolean isTranslationSourceFocused() {

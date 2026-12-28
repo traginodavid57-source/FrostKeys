@@ -538,7 +538,6 @@
     <string name="translation_swap">Inverter idiomas</string>
     <string name="translation_live">Ao digitar</string>
     <string name="translation_insert">Inserir</string>
-    <string name="translation_type_in_app">Digitar no app</string>
     <string name="translation_input_hint">Digite para traduzir</string>
     <string name="translation_prompt">Digite ou selecione o texto para traduzir</string>
     <string name="translation_missing">Baixar %1$s</string>

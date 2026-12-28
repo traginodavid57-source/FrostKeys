@@ -3,6 +3,8 @@ package helium314.keyboard.latin.translation
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class TranslationDraftTest {
     @Test fun spacesArePreservedAndCursorMoves() {
@@ -50,6 +52,14 @@ class TranslationDraftTest {
         assertEquals(0, draft.moveLineEdge(false).cursor)
         assertEquals(4, draft.moveLineEdge(true).cursor)
         assertEquals(2, draft.moveTo(7).moveLine(-1).cursor)
+    }
+
+    @Test fun confirmationWaitsForTheMostRecentTranslation() {
+        assertFalse(canFinishTranslation("olá mundo", "hello", "olá"))
+        assertTrue(canFinishTranslation("olá mundo", "hello world", "olá mundo"))
+        assertFalse(canFinishTranslation("", "hello world", "olá mundo"))
+        assertTrue(canFinishTranslation("", "", null))
+        assertFalse(canFinishTranslation("olá", "hello", null))
     }
 
     @Test fun doesNotExceedTranslationLimit() {
