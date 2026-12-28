@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.os.Build
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.luminance
@@ -303,7 +304,19 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                     requested = true
                 }
             }
-            if (live) Text(draft.ifEmpty { "…" }, modifier = Modifier.fillMaxWidth().heightIn(max = 60.dp).verticalScroll(rememberScrollState()), color = MaterialTheme.colorScheme.onSurface)
+            if (live) {
+                Text(
+                    draft.ifEmpty { "…" },
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                        .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .heightIn(min = 24.dp, max = 60.dp)
+                        .verticalScroll(rememberScrollState()),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val missingState = missing?.status?.value
                 val text = when {
