@@ -1,0 +1,14 @@
+FrostKeys Emoji Kitchen catalog
+
+Pair metadata source: https://github.com/xsalazar/emoji-kitchen
+Supporting metadata: https://github.com/xsalazar/emoji-kitchen-backend/blob/c5e6ffb9aa8e68e99ed749c61a08d53b8b4fa21f/app/metadata.json
+Catalog generator: tools/update-emoji-kitchen.py
+
+The bundled binary stores only emoji Unicode codepoints, pair availability,
+release dates, and URL orientation, not artwork or upstream application code.
+Images are Google Emoji Kitchen artwork, fetched on demand from Google's public
+image CDN only after the user selects the online mode and a pair. They are not
+bundled or represented as GPL-licensed assets. The upstream repositories do
+not establish an open license for these combined images.
+The separate offline mixer uses Noto Emoji images with the notices under
+assets/local_emoji_mixer.

@@ -50,7 +50,7 @@ object EmojiKitchenHelper {
             .build()
     }
 
-    private var isInitialized = false
+    @Volatile private var isInitialized = false
     private val initLock = Any()
 
     private var emojis: Array<String> = emptyArray()
@@ -123,6 +123,7 @@ object EmojiKitchenHelper {
                 isInitialized = true
                 Log.i(TAG, "EmojiKitchen initialized: ${emojis.size} emojis, ${dates.size} dates")
             } catch (e: Exception) {
+                emojiToIndex.clear()
                 Log.e(TAG, "Failed to initialize EmojiKitchenHelper from assets", e)
             }
         }
@@ -194,8 +195,26 @@ object EmojiKitchenHelper {
         return emojiToIndex[withoutSkinTone]
     }
 
+    /** Unicode glyphs in upstream catalog order. Call from a background thread on first use. */
+    fun getSupportedEmojis(context: Context): List<String> {
+        ensureInitialized(context)
+        if (!isInitialized) return emptyList()
+        return emojis.map(::fromCodepoint)
+    }
+
+    fun canonicalEmoji(context: Context, emoji: String): String? {
+        ensureInitialized(context)
+        if (!isInitialized) return null
+        return findIndexForEmoji(emoji)?.let { fromCodepoint(emojis[it]) }
+    }
+
+    fun fromCodepoint(codepoint: String): String = buildString {
+        codepoint.split('-').forEach { appendCodePoint(it.toInt(16)) }
+    }
+
     fun getCombinations(context: Context, emoji: String, limit: Int = 30): List<EmojiKitchenCombo> {
         ensureInitialized(context)
+        if (!isInitialized) return emptyList()
         val idx = findIndexForEmoji(emoji) ?: return emptyList()
         val cnt = counts[idx]
         if (cnt == 0) return emptyList()
@@ -226,6 +245,7 @@ object EmojiKitchenHelper {
 
     fun getCombination(context: Context, emoji1: String, emoji2: String): EmojiKitchenCombo? {
         ensureInitialized(context)
+        if (!isInitialized) return null
         val idx1 = findIndexForEmoji(emoji1) ?: return null
         val idx2 = findIndexForEmoji(emoji2) ?: return null
 

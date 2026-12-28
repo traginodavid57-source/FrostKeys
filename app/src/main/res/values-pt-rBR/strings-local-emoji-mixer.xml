@@ -8,4 +8,11 @@
     <string name="local_emoji_mix_send">Enviar figurinha, variação %1$d</string>
     <string name="local_emoji_mix_not_available">Este emoji ainda não está na coleção offline.</string>
     <string name="local_emoji_mix_unsupported">Este aplicativo não aceita figurinhas do teclado.</string>
+    <string name="emoji_kitchen_online">Emoji Kitchen (online)</string>
+    <string name="emoji_kitchen_source">Imagens: Google · Catálogo: xsalazar · Baixa ao selecionar</string>
+    <string name="emoji_kitchen_credit">Google Emoji Kitchen</string>
+    <string name="emoji_kitchen_pair_unavailable">Este emoji ou esta combinação não está no catálogo do Emoji Kitchen.</string>
+    <string name="emoji_kitchen_loading">Carregando…</string>
+    <string name="emoji_kitchen_retry">Tentar novamente</string>
+    <string name="emoji_kitchen_download_failed">Imagem indisponível. Verifique a conexão ou use o modo offline.</string>
 </resources>

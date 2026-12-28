@@ -8,4 +8,11 @@
     <string name="local_emoji_mix_send">Send sticker, variation %1$d</string>
     <string name="local_emoji_mix_not_available">This emoji is not in the offline collection yet.</string>
     <string name="local_emoji_mix_unsupported">This app does not accept stickers from the keyboard.</string>
+    <string name="emoji_kitchen_online">Emoji Kitchen (online)</string>
+    <string name="emoji_kitchen_source">Images: Google · Catalog: xsalazar · Downloads on selection</string>
+    <string name="emoji_kitchen_credit">Google Emoji Kitchen</string>
+    <string name="emoji_kitchen_pair_unavailable">This emoji or pair is not in the Emoji Kitchen catalog.</string>
+    <string name="emoji_kitchen_loading">Loading…</string>
+    <string name="emoji_kitchen_retry">Retry</string>
+    <string name="emoji_kitchen_download_failed">Image unavailable. Check your connection or choose offline mode.</string>
 </resources>
