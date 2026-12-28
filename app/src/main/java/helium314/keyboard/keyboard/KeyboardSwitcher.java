@@ -1294,6 +1294,10 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         if (mTranslation != null) mTranslation.changed();
     }
 
+    public void onTranslationEditorTapped() {
+        if (mTranslation != null) mTranslation.onEditorTapped();
+    }
+
     public boolean canShowTextStickerStrip() {
         return mTranslation == null && !isResizeModeActive()
                 && mKeyboardView != null && mKeyboardView.isShown()

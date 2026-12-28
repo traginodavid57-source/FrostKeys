@@ -33,6 +33,7 @@ import android.os.Trace;
 import android.util.PrintWriterPrinter;
 import android.util.Printer;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
@@ -1608,8 +1609,17 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onViewClicked(final boolean focusChanged) {
+        mKeyboardSwitcher.onTranslationEditorTapped();
         exitEmojiSearchModeFromAppClick();
         super.onViewClicked(focusChanged);
+    }
+
+    @Override
+    public void onUpdateEditorToolType(final int toolType) {
+        super.onUpdateEditorToolType(toolType);
+        if (toolType != MotionEvent.TOOL_TYPE_UNKNOWN) {
+            mKeyboardSwitcher.onTranslationEditorTapped();
+        }
     }
 
     private boolean exitEmojiSearchModeFromAppClick() {
@@ -1774,6 +1784,11 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public boolean onShowInputRequested(final int flags, final boolean configChange) {
+        // An app can request its text keyboard again without moving the cursor.
+        // A configuration-triggered re-show is not a user/editor focus request.
+        if (!configChange && isInputViewShown() && (flags & android.view.inputmethod.InputMethod.SHOW_EXPLICIT) != 0) {
+            mKeyboardSwitcher.onTranslationEditorTapped();
+        }
         if (isImeSuppressedByHardwareKeyboard()) {
             return true;
         }

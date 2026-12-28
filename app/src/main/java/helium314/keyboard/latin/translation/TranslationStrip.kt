@@ -8,6 +8,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.text.InputType
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
@@ -99,6 +100,10 @@ class TranslationStrip(
     private var finishRequested = false
     private var confirmationAttempt by mutableIntStateOf(0)
     private var sourceRevision by mutableIntStateOf(0)
+    private var outsideTouchWindow: Window? = null
+    private var originalWindowCallback: Window.Callback? = null
+    private var outsideTouchCallback: Window.Callback? = null
+    private var addedWindowFlags = 0
 
     fun isSourceFocused(): Boolean = active && sourceFocused
 
@@ -112,7 +117,54 @@ class TranslationStrip(
 
     private fun notifyFocusChanged() {
         setEditorCursorConsumption(sourceFocused)
+        watchOutsideTouches(sourceFocused)
         view.post { if (active) onFocusChanged.run() }
+    }
+
+    /** An editor click is intentional even when the selection has not changed. */
+    fun onEditorTapped(): Boolean {
+        if (!isSourceFocused() || !view.isAttachedToWindow || publishing || choiceDialog?.isShowing == true) return false
+        focusApp()
+        return true
+    }
+
+    /**
+     * Some custom editors don't report clicks. While the source is active, observe the
+     * keyboard window's ACTION_OUTSIDE notification as a fallback. It is a notification
+     * only: the original touch still reaches the app, and no coordinates are used.
+     */
+    private fun watchOutsideTouches(enable: Boolean) {
+        if (!enable) {
+            val window = outsideTouchWindow
+            if (window != null) {
+                if (window.callback === outsideTouchCallback) window.callback = originalWindowCallback
+                if (addedWindowFlags != 0) window.clearFlags(addedWindowFlags)
+            }
+            outsideTouchWindow = null
+            originalWindowCallback = null
+            outsideTouchCallback = null
+            addedWindowFlags = 0
+            return
+        }
+        if (outsideTouchWindow != null) return
+        val window = ime.window?.window ?: return
+        val original = window.callback ?: return
+        val flags = WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+        addedWindowFlags = flags and window.attributes.flags.inv()
+        val listener = object : Window.Callback by original {
+            override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+                if (event.actionMasked == MotionEvent.ACTION_OUTSIDE && onEditorTapped()) {
+                    // Consume only this auxiliary notification, not the recipient's touch.
+                    return true
+                }
+                return original.dispatchTouchEvent(event)
+            }
+        }
+        outsideTouchWindow = window
+        originalWindowCallback = original
+        outsideTouchCallback = listener
+        window.callback = listener
+        if (addedWindowFlags != 0) window.addFlags(addedWindowFlags)
     }
 
     private fun updateDraft(value: TranslationDraft) {
@@ -318,6 +370,7 @@ class TranslationStrip(
     }
 
     fun dispose() {
+        watchOutsideTouches(false)
         setEditorCursorConsumption(false)
         active = false
         choiceDialog?.dismiss()
