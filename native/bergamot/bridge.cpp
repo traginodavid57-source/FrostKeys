@@ -1,6 +1,8 @@
 #include <jni.h>
 
+#include <memory>
 #include <string>
+#include <sentencepiece_processor.h>
 #include <vector>
 
 #include "engine.h"
@@ -149,4 +151,63 @@ Java_helium314_keyboard_latin_translation_BergamotBridge_nativeIsReady(JNIEnv *,
 extern "C" JNIEXPORT jstring JNICALL
 Java_helium314_keyboard_latin_translation_BergamotBridge_nativeVersion(JNIEnv *env, jclass) {
   return FromUtf8(env, frostkeys::EngineVersion());
+}
+
+ 
+// Reuse Marian's bundled SentencePiece, without loading a Bergamot model.
+extern "C" JNIEXPORT jlong JNICALL
+Java_helium314_keyboard_latin_translation_BergamotBridge_nativeTokenizerOpen(JNIEnv *env, jobject, jstring path) {
+  try {
+    auto tokenizer = std::make_unique<sentencepiece::SentencePieceProcessor>();
+    if (!path || !tokenizer->Load(ToUtf8(env, path)).ok()) return 0;
+    return reinterpret_cast<jlong>(tokenizer.release());
+  } catch (...) { Throw(env, g_runtime, "tokenizer initialization failed"); return 0; }
+}
+
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_helium314_keyboard_latin_translation_BergamotBridge_nativeTokenizerEncode(JNIEnv *env, jobject, jlong handle, jstring text) {
+  try {
+    auto *tokenizer = reinterpret_cast<sentencepiece::SentencePieceProcessor *>(handle);
+    std::vector<std::string> pieces;
+    if (!tokenizer || !text || !tokenizer->Encode(ToUtf8(env, text), &pieces).ok()) return nullptr;
+    jclass stringClass = env->FindClass("java/lang/String");
+    if (!stringClass) return nullptr;
+    auto array = env->NewObjectArray(static_cast<jsize>(pieces.size()), stringClass, nullptr);
+    env->DeleteLocalRef(stringClass);
+    if (!array) return nullptr;
+    for (size_t i = 0; i < pieces.size(); ++i) {
+      auto piece = FromUtf8(env, pieces[i]);
+      if (!piece) return nullptr;
+      env->SetObjectArrayElement(array, static_cast<jsize>(i), piece);
+      env->DeleteLocalRef(piece);
+      if (env->ExceptionCheck()) return nullptr;
+    }
+    return array;
+  } catch (...) { Throw(env, g_runtime, "tokenizer encoding failed"); return nullptr; }
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_helium314_keyboard_latin_translation_BergamotBridge_nativeTokenizerDecode(JNIEnv *env, jobject, jlong handle, jobjectArray input) {
+  try {
+    auto *tokenizer = reinterpret_cast<sentencepiece::SentencePieceProcessor *>(handle);
+    if (!tokenizer || !input) return nullptr;
+    std::vector<std::string> pieces;
+    const auto size = env->GetArrayLength(input);
+    pieces.reserve(size);
+    for (jsize i = 0; i < size; ++i) {
+      auto piece = static_cast<jstring>(env->GetObjectArrayElement(input, i));
+      if (!piece) return nullptr;
+      pieces.push_back(ToUtf8(env, piece));
+      env->DeleteLocalRef(piece);
+      if (env->ExceptionCheck()) return nullptr;
+    }
+    std::string output;
+    if (!tokenizer->Decode(pieces, &output).ok()) return nullptr;
+    return FromUtf8(env, output);
+  } catch (...) { Throw(env, g_runtime, "tokenizer decoding failed"); return nullptr; }
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_helium314_keyboard_latin_translation_BergamotBridge_nativeTokenizerClose(JNIEnv *, jobject, jlong handle) {
+  delete reinterpret_cast<sentencepiece::SentencePieceProcessor *>(handle);
 }

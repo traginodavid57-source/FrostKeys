@@ -1329,4 +1329,6 @@ New dictionary:
     <string name="compat_input_mode_auto_shadow">Auto with suggestions (Experimental)</string>
     <string name="compat_input_mode_force_internal">Force internal composing</string>
     <string name="compat_input_mode_force_raw">Force composing-less (Raw commit)</string>
+    <string name="translation_engine">Engine</string>
+    <string name="translation_engine_auto">Automatic</string>
 </resources>

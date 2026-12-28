@@ -15,3 +15,7 @@
 # after upgrading to gradle 8, stack traces contain "unknown source"
 -keepattributes SourceFile,LineNumberTable
 -dontobfuscate
+
+# ONNX Runtime JNI accesses Java members by name.
+-keep class ai.onnxruntime.** { *; }
+-keep class helium314.keyboard.latin.translation.BergamotBridge { *; }

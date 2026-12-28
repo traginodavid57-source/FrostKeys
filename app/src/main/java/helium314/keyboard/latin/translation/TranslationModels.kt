@@ -43,13 +43,19 @@ internal data class ModelFile(
     val size: Long,
     val hash: String,
     val attachmentLocation: String? = null,
+    val pinnedUrl: String? = null,
 ) {
     // Both origins are pinned in assets. No user text is ever part of a request.
-    fun downloadUrl(pair: String): String = attachmentLocation?.let {
+    fun downloadUrl(pair: String): String = pinnedUrl ?: attachmentLocation?.let {
         "$MOZILLA_ATTACHMENTS_URL/$it"
     } ?: "$BASE_URL/$pair/$name"
 
-    val localName = key + if (key in setOf("vocab", "srcvocab", "trgvocab")) ".spm" else ".bin"
+    val localName = key + when (key) {
+        "vocab", "srcvocab", "trgvocab" -> ".spm"
+        "encoder", "decoder" -> ".onnx"
+        "config", "generation", "tokenmap" -> ".json"
+        else -> ".bin"
+    }
 
     fun verify(input: InputStream, destination: File? = null, progress: (Long) -> Unit = {}) {
         val digest = MessageDigest.getInstance("SHA-256")
@@ -103,6 +109,56 @@ internal fun readModelDefinitions(context: Context, includeExtended: Boolean): M
     return packages.toSortedMap()
 }
 
+internal data class OnnxDefinition(val license: String, val files: List<ModelFile>)
+
+internal fun readOnnxDefinitions(context: Context): Map<String, OnnxDefinition> {
+    val registry = context.assets.open("onnx-opus-v1.json").bufferedReader().use { JSONObject(it.readText()) }
+    return registry.keys().asSequence().sorted().associateWith { pair ->
+        val entry = registry.getJSONObject(pair)
+        val repository = entry.getString("repository")
+        val revision = entry.getString("revision")
+        require(repository.matches(Regex("Xenova/opus-mt-[a-z]{2}-[a-z]{2}")))
+        require(revision.matches(Regex("[a-f0-9]{40}")))
+        val files = entry.getJSONObject("files")
+        OnnxDefinition(entry.getString("license"),
+            listOf("config", "generation", "tokenmap", "srcvocab", "trgvocab", "encoder", "decoder").map { key ->
+                val spec = files.getJSONObject(key)
+                val name = spec.getString("name")
+                ModelFile(key, name, spec.getLong("size"), spec.getString("expectedSha256Hash"),
+                    pinnedUrl = "https://huggingface.co/$repository/resolve/$revision/$name")
+            })
+    }
+}
+
+internal enum class EnginePreference(val label: String) {
+    AUTO("Auto"), BERGAMOT("Bergamot"), ONNX("ONNX Runtime")
+}
+
+internal fun chooseTranslationRoute(
+    packages: List<TranslationModels.ModelPackage>, source: String, target: String,
+    preference: EnginePreference, installed: Set<String>,
+): List<TranslationModels.ModelPackage> {
+    if (source.isBlank() || source == target) return emptyList()
+    val candidates = packages.filter {
+        when (preference) {
+            EnginePreference.AUTO -> true
+            EnginePreference.BERGAMOT -> it.engine === BergamotTranslationEngine
+            EnginePreference.ONNX -> it.engine === OnnxTranslationEngine
+        }
+    }
+    fun best(pair: String) = candidates.filter { it.pair == pair }
+        .minWithOrNull(compareBy<TranslationModels.ModelPackage> { it.id !in installed }
+            .thenBy { it.engine !== BergamotTranslationEngine })
+    val direct = best(source + target)?.let { listOf(it) }
+    val pivot = if (source != "en" && target != "en") {
+        val first = best(source + "en")
+        val second = best("en" + target)
+        if (first != null && second != null) listOf(first, second) else null
+    } else null
+    return listOfNotNull(direct, pivot).firstOrNull { path -> path.all { it.id in installed } }
+        ?: direct ?: pivot ?: emptyList()
+}
+
 internal data class PackageStatus(
     val installed: Boolean = false,
     val bytes: Long = 0,
@@ -115,6 +171,7 @@ internal object TranslationModels {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     internal val engineLock = Mutex()
     private var catalog: Map<String, ModelPackage>? = null
+    private var onnxCatalog: List<ModelPackage>? = null
 
     @Synchronized
     fun catalog(context: Context): Map<String, ModelPackage> {
@@ -128,6 +185,18 @@ internal object TranslationModels {
             .also { catalog = it }
     }
 
+    @Synchronized
+    fun allPackages(context: Context): List<ModelPackage> {
+        val bergamot = catalog(context).values.toList()
+        if (!OnnxTranslationEngine.available) return bergamot
+        val app = context.applicationContext
+        val extra = onnxCatalog ?: readOnnxDefinitions(app).map { (pair, entry) ->
+            ModelPackage(app, File(app.noBackupFilesDir, "onnx-translation"), pair, entry.files,
+                engine = OnnxTranslationEngine, id = "onnx:$pair", engineName = "ONNX Runtime", license = entry.license)
+        }.also { onnxCatalog = it }
+        return bergamot + extra
+    }
+
     class ModelPackage(
         private val app: Context,
         root: File,
@@ -135,6 +204,9 @@ internal object TranslationModels {
         private val files: List<ModelFile>,
         private val client: Call.Factory = CloudManager.client,
         val engine: TranslationEngine = BergamotTranslationEngine,
+        val id: String = pair,
+        val engineName: String = "Bergamot",
+        val license: String = "MPL-2.0",
     ) {
         val source = pair.take(2)
         val target = pair.takeLast(2)

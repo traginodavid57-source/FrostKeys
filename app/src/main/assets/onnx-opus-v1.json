@@ -1,0 +1,170 @@
+{
+  "enzh": {
+    "repository": "Xenova/opus-mt-en-zh",
+    "revision": "046f55aec303cdee3e0318604406d4df20f1e8ea",
+    "license": "apache-2.0",
+    "files": {
+      "config": {
+        "name": "config.json",
+        "size": 1503,
+        "expectedSha256Hash": "4727d1229a04f95bf6f39abf949d8080615433d99d6ebd85f81c09edd247d5fa"
+      },
+      "generation": {
+        "name": "generation_config.json",
+        "size": 293,
+        "expectedSha256Hash": "b743baabb7da4c1a2f19fe558bd6b4c0c7c3b0762fcb5ca7a48fe5a2c2219803"
+      },
+      "srcvocab": {
+        "name": "source.spm",
+        "size": 806435,
+        "expectedSha256Hash": "5775ddc9e3ff2fae91554da56468ad35ff56edaba870fea74447bc7234bfdaa8"
+      },
+      "trgvocab": {
+        "name": "target.spm",
+        "size": 804600,
+        "expectedSha256Hash": "81dc94efa84e4025ef38d25d5d07429fe41e3eb29d44003f1db6fe98487b0052"
+      },
+      "encoder": {
+        "name": "onnx/encoder_model_quantized.onnx",
+        "size": 52899742,
+        "expectedSha256Hash": "d3b7912bf6a9bd27e4c074c2df91d4ff3d5b4bc5f7f6c8d7cc9c805c98fbafee"
+      },
+      "decoder": {
+        "name": "onnx/decoder_model_merged_quantized.onnx",
+        "size": 60212804,
+        "expectedSha256Hash": "023be4f841f4c47cd65fffcbaa81c0d99d7f7e0138f7ba0e03fa220a4e688aff"
+      },
+      "tokenmap": {
+        "name": "vocab.json",
+        "size": 1747795,
+        "expectedSha256Hash": "22c957348eed495ee925afc40a36da3e387c8a34a734c8486967c2dca271613e"
+      }
+    }
+  },
+  "zhen": {
+    "repository": "Xenova/opus-mt-zh-en",
+    "revision": "39d480d52a9ea3065a1f117adfe4dbc55de10e6f",
+    "license": "cc-by-4.0",
+    "files": {
+      "config": {
+        "name": "config.json",
+        "size": 1389,
+        "expectedSha256Hash": "293d318fce41dbf04114eac45037bb88a32d7c4ee21011a75e24a8b98ca45ad1"
+      },
+      "generation": {
+        "name": "generation_config.json",
+        "size": 293,
+        "expectedSha256Hash": "8dc29fef0fe82109f94ef3c2e6ea6bded3215d357b226c34cf7b4630726766c9"
+      },
+      "srcvocab": {
+        "name": "source.spm",
+        "size": 804677,
+        "expectedSha256Hash": "e27a3a1b539f4959ec72ea60e453f49156289f95d4e6000b29332efc45616203"
+      },
+      "trgvocab": {
+        "name": "target.spm",
+        "size": 806530,
+        "expectedSha256Hash": "6a881f4717cd7265f53fea54fd3dc689c767c05338fac7a4590f3088cb2d7855"
+      },
+      "encoder": {
+        "name": "onnx/encoder_model_quantized.onnx",
+        "size": 52899742,
+        "expectedSha256Hash": "84d5e171b626bc8b6b220d022ac58696e9528c25deeacca62b5cbf4364547a99"
+      },
+      "decoder": {
+        "name": "onnx/decoder_model_merged_quantized.onnx",
+        "size": 60212804,
+        "expectedSha256Hash": "c6b7f04ff1ba0fbd1bf6852599b4c0cad6fe512d57cd887f44ef36cf705424cb"
+      },
+      "tokenmap": {
+        "name": "vocab.json",
+        "size": 1747906,
+        "expectedSha256Hash": "08a119a1defd522fa047cb5e3bfe3e89633e96caa38ced0dc9cee7ef1021a011"
+      }
+    }
+  },
+  "enes": {
+    "repository": "Xenova/opus-mt-en-es",
+    "revision": "4b002a4c7edd54a7ced58877258b87f7efd3f892",
+    "license": "apache-2.0",
+    "files": {
+      "config": {
+        "name": "config.json",
+        "size": 1468,
+        "expectedSha256Hash": "499eae1f97eeba63172fc884f92fd727ae803b7ceb79c0f653aa4b011152af2f"
+      },
+      "generation": {
+        "name": "generation_config.json",
+        "size": 293,
+        "expectedSha256Hash": "b743baabb7da4c1a2f19fe558bd6b4c0c7c3b0762fcb5ca7a48fe5a2c2219803"
+      },
+      "srcvocab": {
+        "name": "source.spm",
+        "size": 801636,
+        "expectedSha256Hash": "4dd547c24816a335e7b0b2e63376a8f1b3cbfc671eda5ab808dd44fdadaa8791"
+      },
+      "trgvocab": {
+        "name": "target.spm",
+        "size": 825924,
+        "expectedSha256Hash": "e236ee6d866b635c0142114f8647f39831f9d92534aa2aad75c942f6a78ad0e3"
+      },
+      "encoder": {
+        "name": "onnx/encoder_model_quantized.onnx",
+        "size": 52899742,
+        "expectedSha256Hash": "03434edd1147e6c49e22066e9dc5888235e99cc35a6711d1c4ea5b06455d5da9"
+      },
+      "decoder": {
+        "name": "onnx/decoder_model_merged_quantized.onnx",
+        "size": 60212804,
+        "expectedSha256Hash": "58ee5ddd6e22d1693d8722b90c1486afb93700a4376cf28fd74175052ad530ae"
+      },
+      "tokenmap": {
+        "name": "vocab.json",
+        "size": 1720044,
+        "expectedSha256Hash": "b074b4cca0036ade5a39ea97faabd534e1015482c480fc2cb02c6481983eb163"
+      }
+    }
+  },
+  "esen": {
+    "repository": "Xenova/opus-mt-es-en",
+    "revision": "eadfd7c658a9d8929ac3b8e996b68a68e2c7d480",
+    "license": "apache-2.0",
+    "files": {
+      "config": {
+        "name": "config.json",
+        "size": 1433,
+        "expectedSha256Hash": "fab3a7f93185bc5aa7b419f6a1e6e74d98c8f2a506c94493d3019bf46da3478d"
+      },
+      "generation": {
+        "name": "generation_config.json",
+        "size": 293,
+        "expectedSha256Hash": "b743baabb7da4c1a2f19fe558bd6b4c0c7c3b0762fcb5ca7a48fe5a2c2219803"
+      },
+      "srcvocab": {
+        "name": "source.spm",
+        "size": 825924,
+        "expectedSha256Hash": "e236ee6d866b635c0142114f8647f39831f9d92534aa2aad75c942f6a78ad0e3"
+      },
+      "trgvocab": {
+        "name": "target.spm",
+        "size": 801636,
+        "expectedSha256Hash": "4dd547c24816a335e7b0b2e63376a8f1b3cbfc671eda5ab808dd44fdadaa8791"
+      },
+      "encoder": {
+        "name": "onnx/encoder_model_quantized.onnx",
+        "size": 52899742,
+        "expectedSha256Hash": "c01e70f8455efc350831aa2af7ed187b16829241f0018ba07d1ba643a391bc18"
+      },
+      "decoder": {
+        "name": "onnx/decoder_model_merged_quantized.onnx",
+        "size": 60212804,
+        "expectedSha256Hash": "4cd91ab30240d295ce907b5100826031838c672005e57e524d711122d75605fa"
+      },
+      "tokenmap": {
+        "name": "vocab.json",
+        "size": 1720044,
+        "expectedSha256Hash": "b074b4cca0036ade5a39ea97faabd534e1015482c480fc2cb02c6481983eb163"
+      }
+    }
+  }
+}

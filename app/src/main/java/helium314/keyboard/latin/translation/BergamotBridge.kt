@@ -34,7 +34,8 @@ object BergamotBridge {
 
     // Version 2 remains usable for the previously shipped models. Version 3
     // is required to expose the extended catalog (including split vocabularies).
-    val supportsExtendedModels = loadedVersion.startsWith("frostkeys-bergamot-3 ")
+    val supportsTokenizer = loadedVersion.startsWith("frostkeys-bergamot-4 ")
+    val supportsExtendedModels = supportsTokenizer || loadedVersion.startsWith("frostkeys-bergamot-3 ")
     val available = supportsExtendedModels || loadedVersion.startsWith("frostkeys-bergamot-2 ")
 
     private external fun nativeInit(modelDir: String, pair: String, cpuThreads: Int): Int
@@ -43,6 +44,11 @@ object BergamotBridge {
     private external fun nativeRelease()
     private external fun nativeIsReady(): Boolean
     private external fun nativeVersion(): String
+
+    external fun nativeTokenizerOpen(path: String): Long
+    external fun nativeTokenizerEncode(handle: Long, text: String): Array<String>?
+    external fun nativeTokenizerDecode(handle: Long, pieces: Array<String>): String?
+    external fun nativeTokenizerClose(handle: Long)
 
     fun version(): String = if (available) loadedVersion else "unavailable"
 

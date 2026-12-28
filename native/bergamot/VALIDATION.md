@@ -22,7 +22,7 @@ não a inferência no Android.
 
 O catálogo `bergamot-mozilla-v2.json` acrescenta 40 direções de tradução do Firefox, incluindo
 japonês e coreano nos dois sentidos. São 110 direções no total e 56 idiomas distintos.
-A lista estendida só é ativada quando a biblioteca anuncia `frostkeys-bergamot-3`.
+A lista estendida só é ativada quando a biblioteca anuncia `frostkeys-bergamot-3` ou `frostkeys-bergamot-4`.
 Com a biblioteca v2 anterior, o APK continua oferecendo os 70 pares existentes.
 As direções já instaladas mantêm os mesmos hashes, tamanhos e locais.
 
@@ -69,7 +69,7 @@ separado. Se um modelo falhar, os outros testes continuam. Ele reutiliza os arqu
 em `$BERGAMOT_WORK/smoke-models` e não altera os modelos instalados pelo APK.
 Verifique as traduções impressas no terminal e não publique o binário como estável sem testar.
 
-A ponte publica seis métodos JNI e `JNI_OnLoad`. Confira o alinhamento de 16 KiB e as dependências
+A ponte v4 publica dez métodos JNI e `JNI_OnLoad`. Confira o alinhamento de 16 KiB e as dependências
 mostradas pelo script. A configuração de ARM usa Ruy. O Marian escolhe intgemm em x86 e x86_64.
 Cada ABI adicional precisa de uma compilação própria, bibliotecas compatíveis e testes de inferência.
 O APK atual oferece tradução em ARM64.
@@ -100,3 +100,27 @@ Execute `./gradlew testRunTestsUnitTest` com Java 21 para o Robolectric no SDK 3
 4. Abra um campo de senha, um campo privado e um campo com aprendizado desativado.
    Verifique que o teclado bloqueia a tradução antes da leitura do texto.
 5. Exclua um pacote, tente usar a direção correspondente e confira o atalho de download.
+
+## Segunda engine: ONNX Runtime
+
+O catálogo experimental inicial oferece quatro pacotes OPUS-MT quantizados
+(en↔zh e en↔es), cerca de 111 MiB por direção. Eles usam o encoder e o decoder
+merged com cache de atenção. A seleção Automático prefere pacotes instalados,
+depois Bergamot, e pode combinar engines via inglês. Selecionar uma engine
+explicitamente restringe as rotas a ela.
+
+O APK com JNI v3 mantém os modelos Bergamot; para habilitar ONNX, recompile a
+ponte (v4) para expor SentencePiece e execute os testes de Bergamot novamente.
+O Runtime vem do AAR oficial 1.23.2; os pesos só são baixados sob demanda.
+As duas bibliotecas ARM64 extraídas do AAR oficial têm alinhamento de 16 KiB
+(0x4000) e não declaram dependência de libc++_shared.so. A engine Kotlin foi
+compilada isoladamente contra as classes do AAR.
+Os quatro encoders e decoders passaram por SHA-256 e inferência local em host
+com ONNX Runtime 1.23.2 e SentencePiece. A execução Android ainda precisa
+ser validada com o binário recompilado (especialmente memória, velocidade,
+cancelamento e UI simultânea).
+
+No APK, baixe en→zh e zh→en, selecione ONNX Runtime e traduza, em modo avião:
+`Good morning, how are you today?` e `你今天好吗？`. Teste também en↔es;
+depois escolha Automático e use pt→zh com pt→en Bergamot e en→zh ONNX instalados.
+Teste digitação, apagar, mudança de idioma e fechar o painel durante inferência.

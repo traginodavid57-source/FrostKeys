@@ -61,7 +61,8 @@ add_link_options(-Wl,--gc-sections)
 add_subdirectory(${BERGAMOT_SRC} ${CMAKE_BINARY_DIR}/bergamot)
 
 add_library(bergamot_bridge SHARED bridge.cpp engine.cpp)
-target_include_directories(bergamot_bridge PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(bergamot_bridge PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
+  "${BERGAMOT_SRC}/3rd_party/marian-dev/src/3rd_party/sentencepiece/src")
 target_link_libraries(bergamot_bridge PRIVATE bergamot-translator log)
 
 target_compile_options(bergamot_bridge PRIVATE -fvisibility=hidden -fvisibility-inlines-hidden)

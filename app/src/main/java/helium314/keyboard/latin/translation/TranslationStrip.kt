@@ -156,7 +156,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
     private val connection = ime.currentInputConnection
     private val prefs = ime.prefs()
     private val detector by lazy {
-        val codes = TranslationModels.catalog(ime).values.map { it.source }.distinct()
+        val codes = TranslationModels.allPackages(ime).map { it.source }.distinct()
         val supported = LanguageProfileReader().readAllBuiltIn()
         val profiles = supported.filter { profile ->
             profile.locale.language in codes.map { if (it == "nb") "no" else it }
@@ -217,27 +217,35 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
     @Composable
     private fun Panel() {
         val locale = LocalConfiguration.current.locales[0]
-        val catalog = remember { TranslationModels.catalog(ime) }
-        val sourceLanguages = remember(locale, catalog) {
-            catalog.values.map { it.source }.distinct().sortedBy { languageName(it, locale) }
+        val packages = remember { TranslationModels.allPackages(ime) }
+        val sourceLanguages = remember(locale, packages) {
+            packages.map { it.source }.distinct().sortedBy { languageName(it, locale) }
         }
-        val targetLanguages = remember(locale, catalog) {
-            catalog.values.map { it.target }.distinct().sortedBy { languageName(it, locale) }
+        val targetLanguages = remember(locale, packages) {
+            packages.map { it.target }.distinct().sortedBy { languageName(it, locale) }
         }
         var source by remember { mutableStateOf(prefs.getString("translation_source", "en")?.takeIf { it == "auto" || it in sourceLanguages } ?: "en") }
         var target by remember { mutableStateOf(prefs.getString("translation_target", "pt")?.takeIf { it in targetLanguages } ?: "pt") }
-        LaunchedEffect(source, target) {
-            prefs.edit().putString("translation_source", source).putString("translation_target", target).apply()
+        val hasOnnx = packages.any { it.engine === OnnxTranslationEngine }
+        var preference by remember {
+            mutableStateOf(if (hasOnnx) EnginePreference.entries.firstOrNull {
+                it.name == prefs.getString("translation_engine", "AUTO")
+            } ?: EnginePreference.AUTO else EnginePreference.AUTO)
+        }
+        val installedIds = packages.filter { it.status.collectAsState().value.installed }.map { it.id }.toSet()
+        LaunchedEffect(source, target, preference) {
+            prefs.edit().putString("translation_source", source).putString("translation_target", target)
+                .putString("translation_engine", preference.name).apply()
         }
         val automatic = source == "auto"
         val origin = if (automatic) detected else source
-        val steps = route(catalog.keys, origin.orEmpty(), target).map { catalog.getValue(it) }
+        val steps = chooseTranslationRoute(packages, origin.orEmpty(), target, preference, installedIds)
         val states = steps.map { it.status.collectAsState().value }
         val missing = steps.zip(states).firstOrNull { !it.second.installed }?.first
         var message by remember { mutableIntStateOf(R.string.translation_prompt) }
 
         val ready = states.all { it.installed }
-        LaunchedEffect(revision, source, target, live, requested, ready, draft) {
+        LaunchedEffect(revision, source, target, preference, live, requested, ready, draft, installedIds) {
             preview = ""
             original = ""
             message = R.string.translation_prompt
@@ -261,7 +269,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                     return@LaunchedEffect
                 }
                 detected = from
-                val path = route(catalog.keys, from, target).map { catalog.getValue(it) }
+                val path = chooseTranslationRoute(packages, from, target, preference, installedIds)
                 if (path.isEmpty() || path.any { !it.status.value.installed }) return@LaunchedEffect
                 val translated = OfflineTranslator.translate(normalizeTranslationInput(text, from), path)
                 if (translated.isBlank()) {
@@ -298,13 +306,29 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                     source = oldTarget
                     changed()
                     requested = true
-                }, enabled = origin != null && route(catalog.keys, target, origin).isNotEmpty(),
+                }, enabled = origin != null && chooseTranslationRoute(packages, target, origin, preference, installedIds).isNotEmpty(),
                     modifier = Modifier.semantics { contentDescription = swap }) { Text("⇄") }
                 Language(target, targetLanguages,
                     locale, R.string.translation_target, Modifier.weight(1f)) {
                     target = it
                     changed()
                     requested = true
+                }
+            }
+            if (hasOnnx) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.translation_engine), style = MaterialTheme.typography.labelSmall)
+                    Spacer(Modifier.width(6.dp))
+                    EngineSelector(preference) {
+                        preference = it
+                        changed()
+                        requested = true
+                    }
+                    if (steps.isNotEmpty()) {
+                        Text(steps.map { it.engineName }.distinct().joinToString(" + "),
+                            modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
             if (live) {
@@ -325,7 +349,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                 val text = when {
                     origin != null && steps.isEmpty() -> stringResource(R.string.translation_no_pair)
                     missingState?.busy == true -> missingState.progress?.let { "$it%" } ?: "…"
-                    missing != null -> stringResource(R.string.translation_missing, missing.label(locale))
+                    missing != null -> stringResource(R.string.translation_missing, missing.label(locale) + " · " + missing.engineName)
                     preview.isNotEmpty() -> preview
                     else -> stringResource(message)
                 }
@@ -343,7 +367,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                         val destination = SettingsDestination.TranslationPackages
                         ime.startActivity(Intent(ime, SettingsActivity::class.java)
                             .putExtra(destination, destination)
-                            .putExtra("translation_pairs", steps.map { it.pair }.toTypedArray())
+                            .putExtra("translation_pairs", steps.map { it.id }.toTypedArray())
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     }) { Text(stringResource(R.string.translation_packages)) }
                 } else {
@@ -366,6 +390,27 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                                 if (connection.commitText(result, 1)) close.run() else changed()
                             } else changed()
                         }) { Text(stringResource(R.string.translation_insert)) }
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun EngineSelector(preference: EnginePreference, select: (EnginePreference) -> Unit) {
+        var expanded by remember { mutableStateOf(false) }
+        val auto = stringResource(R.string.translation_engine_auto)
+        fun label(engine: EnginePreference) = if (engine == EnginePreference.AUTO) auto else engine.label
+        Box {
+            TextButton(onClick = { expanded = true }) { Text(label(preference) + " ▾") }
+            val palette = if (Color(colors.get(ColorType.KEY_TEXT)).luminance() > 0.5f)
+                darkColorScheme() else lightColorScheme()
+            MaterialTheme(colorScheme = palette) {
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false },
+                    properties = PopupProperties(focusable = false)) {
+                    EnginePreference.entries.forEach { engine ->
+                        DropdownMenuItem(text = { Text((if (preference == engine) "✓  " else "") + label(engine)) },
+                            onClick = { expanded = false; select(engine) })
                     }
                 }
             }

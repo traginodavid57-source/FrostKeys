@@ -13,7 +13,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.R
-import helium314.keyboard.latin.translation.MODEL_VERSION
 import helium314.keyboard.latin.translation.TranslationModels
 import helium314.keyboard.settings.SearchScreen
 import helium314.keyboard.settings.SettingsActivity
@@ -27,7 +26,7 @@ fun TranslationPackagesScreen(onClickBack: () -> Unit) {
     val requested = remember {
         (context.getActivity() as? SettingsActivity)?.intent?.getStringArrayExtra("translation_pairs").orEmpty()
     }
-    val packages = remember { TranslationModels.catalog(context).values.toList() }
+    val packages = remember { TranslationModels.allPackages(context) }
     val states = packages.associateWith { it.status.collectAsState().value }
     val total = states.values.sumOf { it.bytes }
     val allowed = TranslationModels.networkAllowed(context)
@@ -39,13 +38,14 @@ fun TranslationPackagesScreen(onClickBack: () -> Unit) {
         filteredItems = { query ->
             val search = query.trim()
             val matches = packages.filter {
-                it.label(locale).contains(search, ignoreCase = true) || it.direction.contains(search, ignoreCase = true)
-            }.sortedWith(compareByDescending<TranslationModels.ModelPackage> { it.pair in requested }
+                it.label(locale).contains(search, ignoreCase = true) || it.direction.contains(search, ignoreCase = true) ||
+                    it.engineName.contains(search, ignoreCase = true)
+            }.sortedWith(compareByDescending<TranslationModels.ModelPackage> { it.id in requested }
                 .thenByDescending { states.getValue(it).installed }
                 .thenBy { it.label(locale) })
             listOf(null) + matches
         },
-        itemKey = { it?.pair ?: "summary" },
+        itemKey = { it?.id ?: "summary" },
         itemContent = { model ->
             if (model == null) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -53,7 +53,6 @@ fun TranslationPackagesScreen(onClickBack: () -> Unit) {
                         stringResource(R.string.translation_storage, Formatter.formatFileSize(context, total)),
                         style = MaterialTheme.typography.titleMedium,
                     )
-                    Text("Mozilla Bergamot $MODEL_VERSION · MPL-2.0", style = MaterialTheme.typography.bodySmall)
                     if (!allowed) Text(stringResource(R.string.translation_network), color = MaterialTheme.colorScheme.error)
                 }
             } else {
@@ -68,6 +67,7 @@ fun TranslationPackagesScreen(onClickBack: () -> Unit) {
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(model.label(locale), style = MaterialTheme.typography.titleMedium)
+                        Text(model.engineName + " · " + model.license, style = MaterialTheme.typography.bodySmall)
                         Text(
                             stringResource(if (state.installed) R.string.translation_installed else R.string.translation_available) +
                                 " · " + Formatter.formatFileSize(context, model.size),
@@ -105,7 +105,7 @@ fun TranslationPackagesScreen(onClickBack: () -> Unit) {
     )
     deleting?.let { model ->
         ConfirmationDialog(
-            title = { Text(stringResource(R.string.translation_delete, model.label(locale))) },
+            title = { Text(stringResource(R.string.translation_delete, model.label(locale) + " · " + model.engineName)) },
             confirmButtonText = stringResource(R.string.delete),
             onDismissRequest = { deleting = null },
             onConfirmed = { model.delete() },

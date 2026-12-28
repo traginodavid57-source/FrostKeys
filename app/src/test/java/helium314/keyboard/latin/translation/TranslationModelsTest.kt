@@ -155,6 +155,43 @@ class TranslationModelsTest {
     }
 
     @Test
+    fun onnxCatalogUsesPinnedQuantizedModelsAndUniquePaths() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val definitions = readOnnxDefinitions(app)
+        assertEquals(setOf("enzh", "zhen", "enes", "esen"), definitions.keys)
+        assertEquals("cc-by-4.0", definitions.getValue("zhen").license)
+        definitions.forEach { (pair, definition) ->
+            assertEquals(setOf("config.json", "generation.json", "tokenmap.json", "srcvocab.spm",
+                "trgvocab.spm", "encoder.onnx", "decoder.onnx"), definition.files.map { it.localName }.toSet())
+            definition.files.forEach {
+                assertTrue(it.downloadUrl(pair).matches(Regex("https://huggingface.co/Xenova/opus-mt-[a-z-]+/resolve/[a-f0-9]{40}/.+")))
+                assertTrue(it.hash.matches(Regex("[a-f0-9]{64}")))
+                assertTrue(it.size > 0)
+            }
+            assertTrue(definition.files.single { it.key == "decoder" }.name.contains("merged_quantized"))
+        }
+    }
+
+    @Test
+    fun automaticRoutingPrefersInstalledPackagesAndCanMixEngines() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        fun model(pair: String, onnx: Boolean = false) = TranslationModels.ModelPackage(
+            app, File(folder.root, if (onnx) "onnx" else "bergamot"), pair, emptyList(),
+            engine = if (onnx) OnnxTranslationEngine else BergamotTranslationEngine,
+            id = if (onnx) "onnx:$pair" else pair,
+        )
+        val models = listOf(model("pten"), model("enes"), model("enes", true), model("enzh", true))
+        fun select(source: String, target: String, pref: EnginePreference, vararg installed: String) =
+            chooseTranslationRoute(models, source, target, pref, installed.toSet()).map { it.id }
+        assertEquals(listOf("enes"), select("en", "es", EnginePreference.AUTO))
+        assertEquals(listOf("onnx:enes"), select("en", "es", EnginePreference.AUTO, "onnx:enes"))
+        assertEquals(listOf("onnx:enes"), select("en", "es", EnginePreference.ONNX, "enes"))
+        assertEquals(listOf("pten", "onnx:enzh"),
+            select("pt", "zh", EnginePreference.AUTO, "pten", "onnx:enzh"))
+        assertTrue(select("pt", "zh", EnginePreference.ONNX, "pten", "onnx:enzh").isEmpty())
+    }
+
+    @Test
     fun downloadsUsePinnedOrigins() {
         val classic = ModelFile("vocab", "vocab.enpt.spm", 1, "hash")
         assertEquals(

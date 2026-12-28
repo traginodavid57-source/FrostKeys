@@ -154,6 +154,6 @@ bool EngineIsReady() {
   return g_service && !g_models.empty();
 }
 
-const char *EngineVersion() { return "frostkeys-bergamot-3 (bergamot 9271618, marian 2781d73)"; }
+const char *EngineVersion() { return "frostkeys-bergamot-4 (bergamot 9271618, marian 2781d73)"; }
 
 }  // namespace frostkeys
