@@ -2,6 +2,8 @@
 package helium314.keyboard.latin.emojikitchen
 
 import android.graphics.Color
+import android.graphics.Typeface
+import org.robolectric.RuntimeEnvironment
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
@@ -34,10 +36,10 @@ class TextStickerTest {
         assertNull(textStickerPhrase("Oi!\n"))
     }
 
-    @Test fun twentyDistinctStylesIncludeEightWithoutBackground() {
+    @Test fun twentyDistinctStylesIncludeFourteenWithoutBackground() {
         val checksums = HashSet<Int>()
         repeat(TEXT_STICKER_STYLE_COUNT) { style ->
-            val bitmap = TextStickerRenderer.render("Tudo bem com vc?", style, 256)
+            val bitmap = TextStickerRenderer.render(RuntimeEnvironment.getApplication(), "Oi!", style, 256)
             try {
                 assertEquals(256, bitmap.width)
                 assertEquals(256, bitmap.height)
@@ -56,6 +58,22 @@ class TextStickerTest {
                 bitmap.recycle()
             }
         }
+        assertEquals(14, TEXT_STICKER_TRANSPARENT_STYLE_COUNT)
         assertEquals(20, checksums.size)
+    }
+
+    @Test fun bundledFontAndMultilingualTextRender() {
+        val context = RuntimeEnvironment.getApplication()
+        Typeface.createFromAsset(context.assets, "text_sticker_fonts/Fredoka-Bold.ttf")
+        for (phrase in listOf("Olá, coração! Tudo bem com você?", "你好！", "أهلاً وسهلاً!")) {
+            val bitmap = TextStickerRenderer.render(context, phrase, 0, 256)
+            try {
+                val pixels = IntArray(bitmap.width * bitmap.height)
+                bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                assertTrue(pixels.count { Color.alpha(it) > 0 } > 200)
+            } finally {
+                bitmap.recycle()
+            }
+        }
     }
 }

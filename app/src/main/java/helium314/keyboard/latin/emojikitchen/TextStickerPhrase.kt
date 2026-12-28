@@ -3,7 +3,7 @@ package helium314.keyboard.latin.emojikitchen
 
 internal const val TEXT_STICKER_CONTEXT_LIMIT = 192
 internal const val TEXT_STICKER_MAX_LENGTH = 90
-internal const val TEXT_STICKER_TRANSPARENT_STYLE_COUNT = 8
+internal const val TEXT_STICKER_TRANSPARENT_STYLE_COUNT = 14
 internal const val TEXT_STICKER_STYLE_COUNT = 20
 
 internal data class TextStickerPhrase(val text: String, val suffix: String)

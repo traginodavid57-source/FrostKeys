@@ -236,7 +236,7 @@ class TextStickerStrip(
             try {
                 for (style in 0 until TEXT_STICKER_STYLE_COUNT) {
                     val bitmap = withContext(Dispatchers.Default) {
-                        TextStickerRenderer.render(snapshot.phrase.text, style, 256)
+                        TextStickerRenderer.render(context, snapshot.phrase.text, style, 256)
                     }
                     if (token != generation || !galleryOpen || !matches(snapshot)) {
                         bitmap.recycle()
@@ -342,7 +342,7 @@ class TextStickerStrip(
                     val png = mime == "image/png"
                     val out = File.createTempFile("text_sticker_", if (png) ".png" else ".webp", dir)
                     file = out
-                    val bitmap = TextStickerRenderer.render(snapshot.phrase.text, style)
+                    val bitmap = TextStickerRenderer.render(context, snapshot.phrase.text, style)
                     try {
                         out.outputStream().use {
                             @Suppress("DEPRECATION")

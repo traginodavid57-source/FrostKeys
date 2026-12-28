@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.emojikitchen
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -9,219 +10,338 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.Layout
+import android.text.Spannable
+import android.text.SpannableString
 import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
+import android.text.style.ForegroundColorSpan
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Original vector decorations and Android system typefaces; no network or external model. */
+/** Original expressive lettering and illustrations, generated entirely on device. */
 internal object TextStickerRenderer {
-    private data class Style(val ink: Int, val accent: Int, val surface: Int, val font: String, val motif: Int)
-
-    private fun rgb(hex: String) = Color.parseColor("#" + hex)
-    private val styles = listOf(
-        // Floating lettering with genuinely transparent space around the artwork.
-        Style(rgb("F69AB6"), rgb("D94B66"), Color.TRANSPARENT, "serif", 6),
-        Style(rgb("A8D88B"), rgb("F6BD5A"), Color.TRANSPARENT, "sans-serif-black", 7),
-        Style(rgb("F78BAE"), rgb("E73E69"), Color.TRANSPARENT, "casual", 8),
-        Style(rgb("76CDE2"), rgb("FBC75E"), Color.TRANSPARENT, "sans-serif-condensed", 9),
-        Style(rgb("D0A5F8"), rgb("AE78E2"), Color.TRANSPARENT, "sans-serif-black", 10),
-        Style(rgb("FFBD77"), rgb("F68C4A"), Color.TRANSPARENT, "sans-serif-medium", 11),
-        Style(rgb("95D7AB"), rgb("EC7098"), Color.TRANSPARENT, "serif", 12),
-        Style(rgb("9FBEFB"), rgb("F5A4C6"), Color.TRANSPARENT, "monospace", 13),
-        // Keep all twelve original badge styles after the new transparent designs.
-        Style(rgb("F5E9FF"), rgb("B9A1F1"), rgb("342B51"), "sans-serif-black", 0),
-        Style(rgb("132D39"), rgb("E8AD5C"), rgb("DDF8EE"), "sans-serif-condensed", 1),
-        Style(rgb("472C33"), rgb("FF7C91"), rgb("FFE5D9"), "serif", 2),
-        Style(rgb("FCE9BB"), rgb("55D8E1"), rgb("172C45"), "monospace", 3),
-        Style(rgb("4B285A"), rgb("A867D5"), rgb("F1E6FA"), "casual", 4),
-        Style(rgb("173A27"), rgb("87B75C"), rgb("E7F4C9"), "sans-serif-medium", 5),
-        Style(rgb("FFF4D6"), rgb("FFB054"), rgb("863747"), "sans-serif-black", 1),
-        Style(rgb("202D50"), rgb("5D8DE9"), rgb("DDE9FF"), "serif", 3),
-        Style(rgb("FCF2FF"), rgb("EA87B7"), rgb("56375B"), "casual", 2),
-        Style(rgb("2D3747"), rgb("3DABBF"), rgb("EEF3F6"), "monospace", 0),
-        Style(rgb("F8F7F1"), rgb("A9EA9A"), rgb("234C40"), "sans-serif-condensed", 4),
-        Style(rgb("4B321C"), rgb("E8953C"), rgb("FFF1C8"), "sans-serif-medium", 5)
+    private data class Style(
+        val ink: Int, val secondary: Int, val accent: Int, val surface: Int,
+        val font: String, val motif: Int
+    )
+    private data class LetterLine(
+        val fill: StaticLayout, val outline: StaticLayout?,
+        val angle: Float, val offset: Float
     )
 
-    fun render(text: String, index: Int, size: Int = 512): Bitmap {
+    private fun rgb(hex: String) = Color.parseColor("#" + hex)
+    private fun style(ink: String, secondary: String, accent: String, surface: String?,
+                      font: String, motif: Int) = Style(
+        rgb(ink), rgb(secondary), rgb(accent),
+        surface?.let(::rgb) ?: Color.TRANSPARENT, font, motif
+    )
+
+    private val styles = listOf(
+        // Fourteen open compositions: colored typography and decorative art, without a block behind the text.
+        style("FF9BB0", "F15C82", "C84B76", null, "rounded", 6),
+        style("B7D77E", "66C7A5", "F9BE56", null, "rounded", 7),
+        style("F797C4", "E45F83", "FF8896", null, "rounded", 8),
+        style("83C8F2", "FFD378", "64C9DF", null, "rounded", 9),
+        style("C8A1F6", "EA9BCF", "A47FDF", null, "rounded", 10),
+        style("FFAE66", "FCD477", "F58661", null, "sans-serif-black", 11),
+        style("9ED7A5", "F4A8BE", "DE6F91", null, "rounded", 12),
+        style("9CBEFB", "F9A8D1", "8FE0CE", null, "rounded", 13),
+        style("FFD66E", "F6A67D", "F0BC64", null, "rounded", 0),
+        style("A1D7F7", "C2A8F5", "EFA5D5", null, "casual", 1),
+        style("FF9E96", "F0C6B0", "F27E9D", null, "rounded", 2),
+        style("86CDDA", "C5E693", "75C7D5", null, "rounded", 3),
+        style("F4B2D6", "AFD2F4", "EFC576", null, "casual", 4),
+        style("FFC97A", "E79B9B", "F0A765", null, "rounded", 5),
+        // Six softly shaped backdrops, also with playful lettering, when more contrast is useful.
+        style("F7EAFF", "C8B4F9", "EDA8C1", "3A324F", "rounded", 0),
+        style("243D48", "30684E", "E69A50", "DDF7EA", "rounded", 7),
+        style("74334B", "A44753", "F27791", "FFE6DB", "rounded", 6),
+        style("FFEEB6", "A3E6EB", "6BD3D9", "26374F", "sans-serif-black", 9),
+        style("58386A", "8A3770", "AF7DD4", "F2E5FA", "rounded", 10),
+        style("FFF0CF", "FCB7C7", "FFAD73", "693A46", "rounded", 8)
+    )
+
+    @Volatile private var roundedTypeface: Typeface? = null
+
+    private fun typeface(context: Context, name: String): Typeface {
+        if (name != "rounded") return Typeface.create(name, Typeface.BOLD)
+        roundedTypeface?.let { return it }
+        return synchronized(this) {
+            roundedTypeface ?: runCatching {
+                Typeface.createFromAsset(context.assets, "text_sticker_fonts/Fredoka-Bold.ttf")
+            }.getOrElse { Typeface.create("sans-serif-black", Typeface.BOLD) }.also { roundedTypeface = it }
+        }
+    }
+
+    private fun layout(text: CharSequence, paint: TextPaint, width: Int): StaticLayout =
+        StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
+            .setAlignment(Layout.Alignment.ALIGN_CENTER)
+            .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_LTR)
+            .setIncludePad(true)
+            .setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE)
+            .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
+            .build()
+
+    private fun lineScale(index: Int, line: Int, last: Boolean): Float = when (index % 5) {
+        0 -> if (line == 0) 1.11f else 0.94f
+        1 -> if (last) 1.12f else 0.94f
+        2 -> if (line % 2 == 0) 1.08f else 0.86f
+        3 -> if (line == 1) 1.13f else 0.95f
+        else -> 1f
+    }
+
+    private fun blockHeight(lines: List<LetterLine>): Float =
+        lines.sumOf { it.fill.height }.toFloat() + (lines.size - 1).coerceAtLeast(0) * 2f
+
+    private fun buildLettering(context: Context, text: String, style: Style, index: Int): List<LetterLine> {
+        val face = typeface(context, style.font)
+        val scaleX = when (index % 4) {
+            0 -> 1.04f
+            1 -> 0.93f
+            2 -> 1.1f
+            else -> 1f
+        }
+        fun paint(size: Float) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = face
+            textSize = size
+            textScaleX = scaleX
+            color = style.ink
+        }
+        val lineWidth = 416
+        var baseSize = if (text.length <= 10) 124f else 103f
+        while (true) {
+            val wrapped = layout(text, paint(baseSize), 382)
+            val lines = ArrayList<LetterLine>()
+            var colorIndex = index % 2
+            for (line in 0 until wrapped.lineCount) {
+                val raw = text.substring(wrapped.getLineStart(line), wrapped.getLineEnd(line)).trim()
+                if (raw.isEmpty()) continue
+                val textPaint = paint(baseSize * lineScale(index, line, line == wrapped.lineCount - 1))
+                val measured = Layout.getDesiredWidth(raw, textPaint)
+                if (measured > lineWidth - 12) textPaint.textSize *= (lineWidth - 12) / measured
+                // Colored words keep their original spelling, case and punctuation.
+                val colored = SpannableString(raw)
+                val palette = if (style.surface == Color.TRANSPARENT) {
+                    intArrayOf(style.ink, style.secondary, style.accent)
+                } else {
+                    intArrayOf(style.ink, style.secondary)
+                }
+                Regex("""\S+""").findAll(raw).forEach { word ->
+                    colored.setSpan(ForegroundColorSpan(palette[colorIndex++ % palette.size]),
+                        word.range.first, word.range.last + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                val fill = layout(colored, textPaint, lineWidth)
+                val outline = if (style.surface == Color.TRANSPARENT) {
+                    val stroke = TextPaint(textPaint).apply {
+                        color = rgb("383044")
+                        this.style = Paint.Style.STROKE
+                        strokeJoin = Paint.Join.ROUND
+                        strokeWidth = (textSize * 0.048f).coerceAtLeast(1.8f)
+                    }
+                    layout(raw, stroke, lineWidth)
+                } else null
+                val angle = when (index % 5) {
+                    0 -> if (line % 2 == 0) -4f else -1f
+                    1 -> if (line % 2 == 0) 2f else 4f
+                    2 -> if (line % 2 == 0) -2f else 2f
+                    3 -> -2f
+                    else -> 0f
+                }
+                val offset = when (index % 4) {
+                    0 -> if (line % 2 == 0) -9f else 9f
+                    1 -> if (line % 2 == 0) 12f else -12f
+                    else -> 0f
+                }
+                lines.add(LetterLine(fill, outline, angle, offset))
+            }
+            if (blockHeight(lines) <= 264f || baseSize <= 18f) return lines
+            baseSize -= 4f
+        }
+    }
+
+    fun render(context: Context, text: String, index: Int, size: Int = 512): Bitmap {
         require(index in styles.indices && size in 128..512 && text.length <= TEXT_STICKER_MAX_LENGTH && text.isNotBlank())
         val style = styles[index]
+        val lines = buildLettering(context, text, style, index)
+        val height = blockHeight(lines)
+        val top = (512f - height) / 2f
+        val bottom = top + height
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.scale(size / 512f, size / 512f)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val bounds = RectF(36f, 83f, 476f, 429f)
+        if (style.surface != Color.TRANSPARENT) drawBackdrop(canvas, style, index, top, bottom)
+        drawDecorations(canvas, style, top, bottom)
 
-        paint.color = style.surface
-        when (style.motif) {
-            0 -> canvas.drawRoundRect(bounds, 63f, 63f, paint)
-            1 -> {
-                canvas.save()
-                canvas.rotate(-4f, 256f, 256f)
-                canvas.drawRoundRect(bounds, 38f, 38f, paint)
-                canvas.restore()
-            }
-            2 -> canvas.drawRoundRect(bounds, 94f, 94f, paint)
-            3 -> {
-                canvas.drawRoundRect(bounds, 24f, 24f, paint)
-                paint.color = style.accent
-                canvas.drawRoundRect(52f, 99f, 460f, 111f, 6f, 6f, paint)
-                canvas.drawRoundRect(52f, 401f, 460f, 413f, 6f, 6f, paint)
-            }
-            4 -> canvas.drawOval(RectF(25f, 62f, 487f, 450f), paint)
-            5 -> canvas.drawRoundRect(bounds, 78f, 30f, paint)
+        var y = top
+        for (line in lines) {
+            val x = (512f - line.fill.width) / 2f + line.offset
+            canvas.save()
+            canvas.translate(x, y)
+            canvas.rotate(line.angle, line.fill.width / 2f, line.fill.height / 2f)
+            line.outline?.draw(canvas)
+            line.fill.draw(canvas)
+            canvas.restore()
+            y += line.fill.height + 2f
         }
+        return bitmap
+    }
 
-        paint.color = style.accent
+    private fun drawBackdrop(canvas: Canvas, style: Style, index: Int, top: Float, bottom: Float) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = style.surface }
+        val y1 = (top - 25f).coerceAtLeast(75f)
+        val y2 = (bottom + 25f).coerceAtMost(437f)
+        // Rounded, irregular outlines rather than a plain rectangle behind every phrase.
+        val path = Path().apply {
+            when (index % 3) {
+                0 -> {
+                    moveTo(46f, y1 + 45f)
+                    cubicTo(20f, y1 + 6f, 87f, y1 - 14f, 143f, y1 + 2f)
+                    cubicTo(237f, y1 - 10f, 344f, y1 - 13f, 415f, y1 + 5f)
+                    cubicTo(489f, y1 + 3f, 489f, y2 - 39f, 456f, y2 - 34f)
+                    cubicTo(443f, y2 + 10f, 369f, y2 + 16f, 314f, y2 - 1f)
+                    cubicTo(222f, y2 + 17f, 87f, y2 + 12f, 54f, y2 - 14f)
+                    cubicTo(18f, y2 - 27f, 18f, y1 + 65f, 46f, y1 + 45f)
+                }
+                1 -> {
+                    // A softly scalloped cloud.
+                    moveTo(57f, y1 + 30f)
+                    cubicTo(28f, y1 + 4f, 97f, y1 - 22f, 151f, y1 + 3f)
+                    cubicTo(195f, y1 - 22f, 264f, y1 - 18f, 295f, y1 + 2f)
+                    cubicTo(358f, y1 - 19f, 469f, y1 - 14f, 465f, y1 + 38f)
+                    cubicTo(495f, y2 - 55f, 468f, y2 + 4f, 402f, y2 - 3f)
+                    cubicTo(348f, y2 + 24f, 289f, y2 + 9f, 256f, y2 - 5f)
+                    cubicTo(187f, y2 + 20f, 102f, y2 + 10f, 68f, y2 - 10f)
+                    cubicTo(17f, y2 - 13f, 19f, y1 + 47f, 57f, y1 + 30f)
+                }
+                else -> {
+                    // A flowing label, with a curved upper and lower edge.
+                    moveTo(38f, y1 + 23f)
+                    quadTo(61f, y1 - 5f, 116f, y1 + 1f)
+                    cubicTo(220f, y1 + 14f, 330f, y1 - 14f, 432f, y1 + 1f)
+                    quadTo(485f, y1 - 2f, 472f, y1 + 43f)
+                    quadTo(461f, (y1 + y2) / 2f, 478f, y2 - 23f)
+                    quadTo(488f, y2 + 7f, 423f, y2 + 4f)
+                    cubicTo(312f, y2 - 11f, 185f, y2 + 15f, 87f, y2 + 3f)
+                    quadTo(24f, y2 + 4f, 35f, y2 - 33f)
+                    quadTo(47f, (y1 + y2) / 2f, 38f, y1 + 23f)
+                }
+            }
+            close()
+        }
+        canvas.save()
+        canvas.rotate(if (index % 2 == 0) -3f else 3f, 256f, 256f)
+        canvas.drawPath(path, paint)
+        canvas.restore()
+    }
+
+    private fun drawDecorations(canvas: Canvas, style: Style, textTop: Float, textBottom: Float) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = style.accent }
+        // Anchor art to the text block, so short phrases don't have large empty margins.
+        val top = (textTop - 39f).coerceIn(57f, 168f)
+        val bottom = (textBottom + 39f).coerceIn(344f, 455f)
         when (style.motif) {
-            0 -> {
-                star(canvas, paint, 85f, 86f, 37f)
-                star(canvas, paint, 431f, 427f, 31f)
-                star(canvas, paint, 412f, 77f, 18f)
+            0, 9 -> {
+                star(canvas, paint, 110f, top, 37f)
+                star(canvas, paint, 402f, bottom, 35f)
+                paint.color = style.secondary
+                star(canvas, paint, 176f, top + 5f, 15f)
+                star(canvas, paint, 335f, bottom - 4f, 18f)
             }
             1 -> {
                 for (i in 0..4) {
-                    canvas.drawRoundRect(42f + i * 28, 54f - i % 2 * 17, 54f + i * 28,
-                        76f - i % 2 * 17, 5f, 5f, paint)
-                    canvas.drawCircle(451f - i * 21, 450f + i % 2 * 17, 6f + i % 3, paint)
+                    canvas.drawRoundRect(76f + i * 29, top - 15f - i % 2 * 12,
+                        88f + i * 29, top + 10f - i % 2 * 12, 6f, 6f, paint)
+                    canvas.drawCircle(432f - i * 22, bottom + i % 2 * 10, 6f + i % 3, paint)
                 }
+                paint.color = style.secondary
+                star(canvas, paint, 411f, top, 22f)
             }
-            2 -> {
-                heart(canvas, paint, 82f, 66f, 35f)
-                heart(canvas, paint, 438f, 434f, 38f)
+            2, 8 -> {
+                heart(canvas, paint, 109f, top, 33f)
+                heart(canvas, paint, 400f, bottom, 33f)
+                paint.color = style.secondary
+                heart(canvas, paint, 169f, top + 8f, 17f)
+                heart(canvas, paint, 339f, bottom + 8f, 18f)
             }
             3 -> {
                 for (i in 0..2) {
-                    canvas.drawCircle(78f + i * 23, 59f, 7f, paint)
-                    canvas.drawCircle(434f - i * 23, 453f, 7f, paint)
+                    canvas.drawCircle(116f + i * 24, top, 8f, paint)
+                    canvas.drawCircle(396f - i * 24, bottom, 8f, paint)
                 }
+                smile(canvas, 402f, top, 30f, style.secondary)
             }
-            4 -> {
-                flower(canvas, paint, 106f, 72f, 32f)
-                flower(canvas, paint, 405f, 436f, 35f)
+            4, 7 -> {
+                flower(canvas, paint, 104f, top, 34f)
+                paint.color = style.secondary
+                flower(canvas, paint, 171f, top - 5f, 24f)
+                flower(canvas, paint, 339f, bottom + 5f, 24f)
+                paint.color = style.accent
+                flower(canvas, paint, 410f, bottom, 34f)
             }
-            5 -> {
+            5, 11 -> {
+                paint.strokeCap = Paint.Cap.ROUND
+                paint.strokeWidth = 10f
                 for (i in 0..4) {
-                    canvas.save()
-                    canvas.rotate(i * 19f - 38f, 256f, 256f)
-                    canvas.drawRoundRect(244f, 28f, 268f, 64f, 12f, 12f, paint)
-                    canvas.drawRoundRect(244f, 448f, 268f, 484f, 12f, 12f, paint)
-                    canvas.restore()
+                    val angle = (i - 2) * Math.PI / 7
+                    val x1 = 256f + (sin(angle) * 33).toFloat()
+                    val x2 = 256f + (sin(angle) * 61).toFloat()
+                    val y1 = (cos(angle) * 14).toFloat()
+                    val y2 = (cos(angle) * 39).toFloat()
+                    canvas.drawLine(x1, top + 14f - y1, x2, top + 14f - y2, paint)
+                    canvas.drawLine(x1, bottom - 14f + y1, x2, bottom - 14f + y2, paint)
                 }
+                paint.color = style.secondary
+                star(canvas, paint, 109f, top, 19f)
+                star(canvas, paint, 403f, bottom, 19f)
             }
-            6 -> {
-                rose(canvas, 112f, 65f, 42f, style.accent)
-                rose(canvas, 402f, 426f, 42f, style.accent)
-                paint.color = rgb("FFD0DE")
-                star(canvas, paint, 410f, 68f, 17f)
-                star(canvas, paint, 95f, 444f, 18f)
-            }
-            7 -> {
-                flower(canvas, paint, 86f, 78f, 35f)
-                paint.color = rgb("91CFAF")
-                flower(canvas, paint, 156f, 56f, 24f)
-                flower(canvas, paint, 356f, 452f, 23f)
-                paint.color = style.accent
-                flower(canvas, paint, 428f, 430f, 34f)
-            }
-            8 -> {
-                heart(canvas, paint, 88f, 76f, 36f)
-                paint.color = rgb("FFC4D9")
-                heart(canvas, paint, 151f, 58f, 18f)
-                heart(canvas, paint, 359f, 449f, 20f)
-                paint.color = style.accent
-                heart(canvas, paint, 424f, 427f, 39f)
-            }
-            9 -> {
-                star(canvas, paint, 104f, 66f, 40f)
-                star(canvas, paint, 408f, 439f, 40f)
-                paint.color = rgb("8DE0F1")
-                star(canvas, paint, 168f, 85f, 15f)
-                star(canvas, paint, 346f, 424f, 15f)
-                star(canvas, paint, 405f, 53f, 12f)
+            6, 12 -> {
+                rose(canvas, 112f, top - 9f, 34f, style.accent)
+                rose(canvas, 398f, bottom - 15f, 34f, style.accent)
+                if (style.motif == 12) {
+                    rose(canvas, 179f, top - 18f, 25f, style.secondary)
+                    rose(canvas, 331f, bottom - 22f, 25f, style.secondary)
+                }
+                paint.color = style.secondary
+                star(canvas, paint, 407f, top, 19f)
+                star(canvas, paint, 105f, bottom, 19f)
             }
             10 -> {
-                butterfly(canvas, 109f, 72f, 38f, style.accent)
-                butterfly(canvas, 415f, 434f, 40f, rgb("F2A4D6"))
-                paint.color = style.accent
-                star(canvas, paint, 186f, 63f, 15f)
-                star(canvas, paint, 337f, 451f, 16f)
-            }
-            11 -> {
-                for (i in 0..4) {
-                    canvas.save()
-                    canvas.rotate(i * 24f - 48f, 256f, 256f)
-                    canvas.drawRoundRect(248f, 38f, 264f, 75f, 8f, 8f, paint)
-                    canvas.drawRoundRect(248f, 437f, 264f, 474f, 8f, 8f, paint)
-                    canvas.restore()
-                }
-                paint.color = rgb("FCE18A")
-                star(canvas, paint, 100f, 75f, 16f)
-                star(canvas, paint, 412f, 437f, 16f)
-            }
-            12 -> {
-                rose(canvas, 96f, 63f, 36f, style.accent)
-                rose(canvas, 163f, 55f, 29f, rgb("F6A9BE"))
-                rose(canvas, 350f, 432f, 29f, rgb("F6A9BE"))
-                rose(canvas, 414f, 423f, 36f, style.accent)
-                paint.color = rgb("A4DDB6")
-                star(canvas, paint, 421f, 70f, 18f)
+                butterfly(canvas, 111f, top, 36f, style.accent)
+                butterfly(canvas, 402f, bottom, 36f, style.secondary)
+                star(canvas, paint, 184f, top, 15f)
+                star(canvas, paint, 329f, bottom, 15f)
             }
             13 -> {
                 val rainbow = intArrayOf(rgb("F5A4C6"), rgb("F7C877"), rgb("ACE3B9"), rgb("91CFF0"))
                 paint.style = Paint.Style.STROKE
                 paint.strokeCap = Paint.Cap.ROUND
-                paint.strokeWidth = 10f
+                paint.strokeWidth = 8f
                 for (i in rainbow.indices) {
                     paint.color = rainbow[i]
-                    val inset = i * 14f
-                    canvas.drawArc(174f + inset, 26f + inset, 338f - inset, 190f - inset,
+                    val inset = i * 12f
+                    canvas.drawArc(185f + inset, top - 27f + inset, 327f - inset, top + 115f - inset,
                         205f, 130f, false, paint)
                 }
                 paint.style = Paint.Style.FILL
                 paint.color = style.accent
-                star(canvas, paint, 118f, 438f, 28f)
-                star(canvas, paint, 396f, 438f, 28f)
+                star(canvas, paint, 119f, bottom, 28f)
+                star(canvas, paint, 393f, bottom, 28f)
             }
         }
+    }
 
-        val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = style.ink
-            typeface = Typeface.create(style.font, Typeface.BOLD)
-        }
-
-        val transparent = style.surface == Color.TRANSPARENT
-        val width = if (style.motif == 4) 338 else 368
-        val maxHeight = if (transparent) 246 else 255
-        fun buildLayout(): StaticLayout = StaticLayout.Builder.obtain(text, 0, text.length, textPaint, width)
-            .setAlignment(Layout.Alignment.ALIGN_CENTER)
-            .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_LTR)
-            .setIncludePad(false)
-            .setLineSpacing(0f, 0.97f)
-            .build()
-        textPaint.textSize = 84f
-        var layout = buildLayout()
-        while (layout.height > maxHeight && textPaint.textSize > 22f) {
-            textPaint.textSize -= 3f
-            layout = buildLayout()
-        }
-        canvas.save()
-        canvas.translate((512 - width) / 2f, (512 - layout.height) / 2f)
-        if (transparent) {
-            // Small dark outline keeps colored lettering readable over both light and dark chats.
-            textPaint.style = Paint.Style.STROKE
-            textPaint.strokeJoin = Paint.Join.ROUND
-            textPaint.strokeWidth = (textPaint.textSize * 0.065f).coerceAtLeast(2f)
-            textPaint.color = rgb("303044")
-            layout.draw(canvas)
-            textPaint.style = Paint.Style.FILL
-            textPaint.color = style.ink
-        }
-        layout.draw(canvas)
-        canvas.restore()
-        return bitmap
+    private fun smile(canvas: Canvas, x: Float, y: Float, radius: Float, color: Int) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+        canvas.drawCircle(x, y, radius, paint)
+        paint.color = rgb("4B3948")
+        canvas.drawCircle(x - radius * 0.3f, y - radius * 0.2f, radius * 0.11f, paint)
+        canvas.drawCircle(x + radius * 0.3f, y - radius * 0.2f, radius * 0.11f, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 4.5f
+        paint.strokeCap = Paint.Cap.ROUND
+        canvas.drawArc(RectF(x - radius * 0.45f, y - radius * 0.28f,
+            x + radius * 0.45f, y + radius * 0.53f), 15f, 150f, false, paint)
     }
 
     /** Original vector rose: curved stem, paired leaves, layered petals and curled center. */
