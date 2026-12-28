@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.dialogs
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -80,7 +81,7 @@ fun <T: Any> ReorderDialog(
                             ) {
                                 Icon(
                                     painterResource(R.drawable.ic_drag_indicator),
-                                    "Reorder",
+                                    stringResource(R.string.reorder_items),
                                     Modifier.padding(end = 6.dp),
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 )

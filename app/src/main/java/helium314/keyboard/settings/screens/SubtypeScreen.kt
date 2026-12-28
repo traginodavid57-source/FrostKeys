@@ -412,7 +412,7 @@ private fun MainLayoutRow(
         var showAddLayoutDialog by remember { mutableStateOf(false) }
         var showLayoutEditDialog: Pair<String, String?>? by remember { mutableStateOf(null) }
         val layoutPicker = layoutFilePicker { content, name ->
-            showLayoutEditDialog = (name ?: "new layout") to content
+            showLayoutEditDialog = (name ?: ctx.getString(R.string.new_custom_layout_name)) to content
         }
         DropDownField(
             items = appLayouts + customLayouts,
@@ -495,7 +495,7 @@ private fun MainLayoutRow(
                 onDismissRequest = { showAddLayoutDialog = false },
                 title = { Text(stringResource(R.string.button_title_add_custom_layout)) },
                 content = { Text(annotated) },
-                onConfirmed = { showLayoutEditDialog = "new layout" to "" },
+                onConfirmed = { showLayoutEditDialog = ctx.getString(R.string.new_custom_layout_name) to "" },
                 neutralButtonText = stringResource(R.string.button_load_custom),
                 onNeutral = {
                     showAddLayoutDialog = false

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings
 
+import androidx.compose.ui.res.stringResource
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -259,7 +260,7 @@ fun WelcomeWizard(
     }
 
     val isSplash = currentScreen == WizardScreen.Splash
-    val buttonText = if (isSplash) "Let's get you started" else "Configure Keyboard"
+    val buttonText = if (isSplash) stringResource(R.string.setup_start_action) else stringResource(R.string.setup_step3_action)
 
     val circleBgColor by animateColorAsState(
         targetValue = if (isSplash) {
@@ -286,7 +287,7 @@ fun WelcomeWizard(
             if (isEnabled && isCurrent) {
                 close()
             } else {
-                showToast("Please make sure to both Enable and Switch to Frostkeys!")
+                showToast(ctx.getString(R.string.wizard_enable_and_switch))
             }
         }
     }
@@ -527,7 +528,7 @@ fun SplashScreenView(
             horizontalAlignment = Alignment.Start
         ) {
             Text(
-                text = "Welcome to",
+                text = stringResource(R.string.wizard_welcome_prefix),
                 style = MaterialTheme.typography.displayMedium.copy(
                     fontSize = 48.sp,
                     fontWeight = FontWeight.Light,
@@ -595,6 +596,7 @@ fun SetupScreenView(
     showToast: (String) -> Unit,
     fontFamily: FontFamily
 ) {
+    val ctx = LocalContext.current
     var isEssentialExpanded by rememberSaveable { mutableStateOf(false) }
     val rotation by animateFloatAsState(
         targetValue = if (isEssentialExpanded) 180f else 0f,
@@ -617,7 +619,7 @@ fun SetupScreenView(
             ) {
                 Spacer(modifier = Modifier.height(48.dp))
                 Text(
-                    text = "Let's get you",
+                    text = stringResource(R.string.wizard_start_line_one),
                     style = MaterialTheme.typography.displayMedium.copy(
                         fontSize = 48.sp,
                         fontWeight = FontWeight.Light,
@@ -627,7 +629,7 @@ fun SetupScreenView(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "started",
+                    text = stringResource(R.string.wizard_start_line_two),
                     style = MaterialTheme.typography.displayMedium.copy(
                         fontSize = 48.sp,
                         fontWeight = FontWeight.Medium,
@@ -652,7 +654,7 @@ fun SetupScreenView(
                             selected = isEnabled,
                             headlineContent = {
                                 Text(
-                                    text = "Enable Frostkeys",
+                                    text = stringResource(R.string.setup_step1_title, "FrostKeys"),
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontSize = 17.sp,
                                         fontWeight = FontWeight.SemiBold,
@@ -662,7 +664,7 @@ fun SetupScreenView(
                             },
                             supportingContent = {
                                 Text(
-                                    text = "Check \"Frostkeys\" in your language & input settings.",
+                                    text = stringResource(R.string.setup_step1_instruction, "FrostKeys"),
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         fontSize = 13.sp,
                                         fontFamily = fontFamily
@@ -702,7 +704,7 @@ fun SetupScreenView(
                                 if (isEnabled) {
                                     onSwitchClicked()
                                 } else {
-                                    showToast("Please enable FrostKeys first!")
+                                    showToast(ctx.getString(R.string.wizard_enable_first))
                                 }
                             },
                             shape = RoundedCornerShape(8.dp),
@@ -710,7 +712,7 @@ fun SetupScreenView(
                             selected = isCurrent,
                             headlineContent = {
                                 Text(
-                                    text = "Switch to Frostkeys",
+                                    text = stringResource(R.string.setup_step2_title, "FrostKeys"),
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontSize = 17.sp,
                                         fontWeight = FontWeight.SemiBold,
@@ -720,7 +722,7 @@ fun SetupScreenView(
                             },
                             supportingContent = {
                                 Text(
-                                    text = "Select \"Frostkeys\" as your active text-input method.",
+                                    text = stringResource(R.string.setup_step2_instruction, "FrostKeys"),
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         fontSize = 13.sp,
                                         fontFamily = fontFamily
@@ -760,7 +762,7 @@ fun SetupScreenView(
                                 if (isCurrent) {
                                     isEssentialExpanded = !isEssentialExpanded
                                 } else {
-                                    showToast("Please switch to Frostkeys first!")
+                                    showToast(ctx.getString(R.string.wizard_switch_first))
                                 }
                             },
                             shape = if (isEssentialExpanded && isCurrent) {
@@ -771,7 +773,7 @@ fun SetupScreenView(
                             enabled = isCurrent,
                             headlineContent = {
                                 Text(
-                                    text = "Essential settings",
+                                    text = stringResource(R.string.wizard_essential_title),
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontSize = 17.sp,
                                         fontWeight = FontWeight.SemiBold,
@@ -781,7 +783,7 @@ fun SetupScreenView(
                             },
                             supportingContent = {
                                 Text(
-                                    text = "Configure these essential settings to unlock full potential of Frostkeys.",
+                                    text = stringResource(R.string.wizard_essential_desc),
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         fontSize = 13.sp,
                                         fontFamily = fontFamily
@@ -825,7 +827,7 @@ fun SetupScreenView(
                                     shape = RoundedCornerShape(8.dp),
                                     headlineContent = {
                                         Text(
-                                            text = "Setup Gesture Typing",
+                                            text = stringResource(R.string.wizard_gesture_title),
                                             style = MaterialTheme.typography.titleMedium.copy(
                                                 fontSize = 15.sp,
                                                 fontWeight = FontWeight.SemiBold,
@@ -835,7 +837,7 @@ fun SetupScreenView(
                                     },
                                     supportingContent = {
                                         Text(
-                                            text = "Import the gesture library for your CPU architecture.",
+                                            text = stringResource(R.string.quick_setup_gesture_desc),
                                             style = MaterialTheme.typography.bodyMedium.copy(
                                                 fontSize = 12.sp,
                                                 fontFamily = fontFamily
@@ -880,7 +882,7 @@ fun SetupScreenView(
                                     shape = RoundedCornerShape(8.dp),
                                     headlineContent = {
                                         Text(
-                                            text = "Setup AI Tools",
+                                            text = stringResource(R.string.wizard_ai_title),
                                             style = MaterialTheme.typography.titleMedium.copy(
                                                 fontSize = 15.sp,
                                                 fontWeight = FontWeight.SemiBold,
@@ -890,7 +892,7 @@ fun SetupScreenView(
                                     },
                                     supportingContent = {
                                         Text(
-                                            text = "Get personal API keys for smart tools & GIF searches.",
+                                            text = stringResource(R.string.quick_setup_cloud_desc),
                                             style = MaterialTheme.typography.bodyMedium.copy(
                                                 fontSize = 12.sp,
                                                 fontFamily = fontFamily
@@ -935,7 +937,7 @@ fun SetupScreenView(
                                     shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 28.dp, bottomEnd = 28.dp),
                                     headlineContent = {
                                         Text(
-                                            text = "Add Offline Dictionaries",
+                                            text = stringResource(R.string.wizard_dictionary_title),
                                             style = MaterialTheme.typography.titleMedium.copy(
                                                 fontSize = 15.sp,
                                                 fontWeight = FontWeight.SemiBold,
@@ -945,7 +947,7 @@ fun SetupScreenView(
                                     },
                                     supportingContent = {
                                         Text(
-                                            text = "Download word and emoji suggestion dictionaries.",
+                                            text = stringResource(R.string.quick_setup_dict_desc),
                                             style = MaterialTheme.typography.bodyMedium.copy(
                                                 fontSize = 12.sp,
                                                 fontFamily = fontFamily

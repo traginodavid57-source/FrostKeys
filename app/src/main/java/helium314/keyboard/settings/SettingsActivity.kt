@@ -126,11 +126,11 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
                         if (!showWelcomeWizard) {
                             if (crashReports.isNotEmpty()) {
                                 ConfirmationDialog(
-                                    cancelButtonText = "ignore",
+                                    cancelButtonText = stringResource(R.string.dialog_ignore),
                                     onDismissRequest = { crashReportFiles.value = emptyList() },
-                                    neutralButtonText = "delete",
+                                    neutralButtonText = stringResource(R.string.delete),
                                     onNeutral = { crashReports.forEach { it.delete() }; crashReportFiles.value = emptyList() },
-                                    confirmButtonText = "get",
+                                    confirmButtonText = stringResource(R.string.dialog_get),
                                     onConfirmed = {
                                         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
                                         intent.addCategory(Intent.CATEGORY_OPENABLE)
@@ -138,7 +138,7 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
                                         intent.type = "application/zip"
                                         crashFilePicker.launch(intent)
                                     },
-                                    content = { Text("Crash report files found") },
+                                    content = { Text(stringResource(R.string.crash_reports_found)) },
                                 )
                             } else {
                                 if (JniUtils.sHaveGestureLib && System.currentTimeMillis() < END_DATE_EPOCH_MILLIS + TWO_WEEKS_IN_MILLIS) {

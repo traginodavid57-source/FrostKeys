@@ -439,7 +439,7 @@ fun StaticSearchField(
                 }
             }
         },
-        placeholder = { Text("Search Settings") },
+        placeholder = { Text(stringResource(R.string.settings_search_hint)) },
         singleLine = true,
         colors = colors,
         textStyle = contentTextDirectionStyle,

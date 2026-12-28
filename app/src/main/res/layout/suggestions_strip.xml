@@ -32,7 +32,7 @@
             android:background="@drawable/toolbar_expand_key_background"
             android:src="@drawable/ic_access_point_grid"
             style="?attr/suggestionWordStyle"
-            android:contentDescription="Access Point Menu" />
+            android:contentDescription="@string/access_point_menu_description" />
         <FrameLayout
             android:id="@+id/suggestions_middle_container"
             android:layout_width="0dp"

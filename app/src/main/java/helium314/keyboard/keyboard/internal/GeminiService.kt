@@ -1,5 +1,6 @@
 package helium314.keyboard.keyboard.internal
 
+import helium314.keyboard.latin.R
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Handler
@@ -128,12 +129,12 @@ object GeminiService : SharedPreferences.OnSharedPreferenceChangeListener {
         val apiKey = prefs.getString(CloudManager.PREF_GEMINI_API_KEY, "") ?: ""
         if (apiKey.isBlank()) {
             mainHandler.post {
-                callback(null, Exception("Gemini API key is missing. Please enter it in settings."))
+                callback(null, Exception(context.getString(R.string.gemini_missing_key)))
             }
             return
         }
 
-        getActiveQuotaCooldownMessage()?.let { message ->
+        getActiveQuotaCooldownMessage(context)?.let { message ->
             mainHandler.post {
                 callback(null, Exception(message))
             }
@@ -149,7 +150,7 @@ object GeminiService : SharedPreferences.OnSharedPreferenceChangeListener {
         if (modelList.isEmpty()) {
             fetchAndCacheModels(context, apiKey, forceRefresh = true)
             mainHandler.post {
-                callback(null, Exception("Initializing AI Models. Please try again in a few seconds."))
+                callback(null, Exception(context.getString(R.string.gemini_initializing)))
             }
             return
         }
@@ -158,7 +159,7 @@ object GeminiService : SharedPreferences.OnSharedPreferenceChangeListener {
         if (generationId == null) {
             Log.d(TAG, "Ignoring duplicate generation request while another is active")
             mainHandler.post {
-                callback(null, Exception("AI is already generating. Please wait for the current request to finish."))
+                callback(null, Exception(context.getString(R.string.gemini_already_generating)))
             }
             return
         }
@@ -217,13 +218,13 @@ object GeminiService : SharedPreferences.OnSharedPreferenceChangeListener {
         return unsupportedMarkers.none { lower.contains(it) }
     }
 
-    private fun getActiveQuotaCooldownMessage(): String? {
+    private fun getActiveQuotaCooldownMessage(context: Context): String? {
         val remainingMs = quotaCooldownUntilMs - System.currentTimeMillis()
         if (remainingMs <= 0L) {
             quotaCooldownUntilMs = 0L
             return null
         }
-        return quotaMessageForDelay(remainingMs)
+        return quotaMessageForDelay(context, remainingMs)
     }
 
     private fun setQuotaCooldown(delayMs: Long) {
@@ -231,9 +232,9 @@ object GeminiService : SharedPreferences.OnSharedPreferenceChangeListener {
         quotaCooldownUntilMs = System.currentTimeMillis() + safeDelayMs
     }
 
-    private fun quotaMessageForDelay(delayMs: Long): String {
+    private fun quotaMessageForDelay(context: Context, delayMs: Long): String {
         val seconds = ((delayMs + 999L) / 1000L).coerceAtLeast(1L)
-        return "Gemini quota is temporarily exhausted. Please retry in ${seconds}s."
+        return context.getString(R.string.gemini_quota_cooldown, seconds)
     }
 
     private fun parseRetryDelayMs(responseBody: String?): Long? {
@@ -304,7 +305,7 @@ object GeminiService : SharedPreferences.OnSharedPreferenceChangeListener {
             val currentTime = System.currentTimeMillis()
             if (currentTime - lastReactiveHealTime < 300000) { // 5 minutes
                 mainHandler.post {
-                    callback(null, Exception("Google AI is currently unavailable. Please try again later."))
+                    callback(null, Exception(context.getString(R.string.gemini_unavailable)))
                 }
                 return
             }
@@ -314,7 +315,7 @@ object GeminiService : SharedPreferences.OnSharedPreferenceChangeListener {
             fetchAndCacheModels(context, apiKey, forceRefresh = true)
 
             mainHandler.post {
-                callback(null, Exception("AI model list refreshed. Please tap the button again."))
+                callback(null, Exception(context.getString(R.string.gemini_models_refreshed)))
             }
             return
         }
@@ -370,7 +371,7 @@ object GeminiService : SharedPreferences.OnSharedPreferenceChangeListener {
                             val retryDelayMs = parseRetryDelayMs(responseBody) ?: QUOTA_COOLDOWN_FALLBACK_MS
                             setQuotaCooldown(retryDelayMs)
                             mainHandler.post {
-                                callback(null, Exception(getActiveQuotaCooldownMessage() ?: quotaMessageForDelay(retryDelayMs)))
+                                callback(null, Exception(getActiveQuotaCooldownMessage(context) ?: quotaMessageForDelay(context, retryDelayMs)))
                             }
                             return
                         }
@@ -382,7 +383,7 @@ object GeminiService : SharedPreferences.OnSharedPreferenceChangeListener {
 
                         if (isApiKeyOrAuthError(resp.code, responseBody)) {
                             mainHandler.post {
-                                callback(null, Exception("Invalid API Key. Please check your settings."))
+                                callback(null, Exception(context.getString(R.string.gemini_invalid_key)))
                             }
                             return
                         }

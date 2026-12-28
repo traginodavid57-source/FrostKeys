@@ -107,7 +107,7 @@ private fun createDebugSettings(context: Context) = listOf(
     Setting(context, DebugSettings.PREF_KEY_DUMP_DICT_PREFIX + type, R.string.button_default) {
         val ctx = LocalContext.current
         Preference(
-            name = "Dump $type dictionary",
+            name = ctx.getString(R.string.debug_dump_dictionary_type, type),
             onClick = {
                 val intent = Intent(DictionaryDumpBroadcastReceiver.DICTIONARY_DUMP_INTENT_ACTION)
                 intent.setPackage(context.packageName)

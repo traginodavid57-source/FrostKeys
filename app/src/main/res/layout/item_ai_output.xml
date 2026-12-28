@@ -39,7 +39,7 @@
         android:layout_gravity="bottom|end"
         android:layout_marginEnd="8dp"
         android:layout_marginBottom="8dp"
-        android:text="Use this"
+        android:text="@string/ai_use_this"
         android:textAllCaps="false"
         android:drawableStart="@drawable/ic_check_small"
         android:drawablePadding="6dp"

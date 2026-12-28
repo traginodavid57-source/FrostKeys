@@ -145,7 +145,7 @@ fun ColorThemePickerDialog(
         ctx.getActivity()?.contentResolver?.openInputStream(uri)?.use {
             val text = it.reader().readText()
             // theme not added when done without coroutine (maybe prefs listener is not yet registered?)
-            scope.launch { errorDialog = !loadColorString(text, prefs) }
+            scope.launch { errorDialog = !loadColorString(text, prefs, ctx.getString(R.string.imported_colors_name)) }
         }
     }
     if (showLoadDialog) {
@@ -170,7 +170,7 @@ fun ColorThemePickerDialog(
                 val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 val clip = cm.primaryClip?.takeIf { it.itemCount > 0 } ?: return@ConfirmationDialog
                 val text = clip.getItemAt(0).text
-                errorDialog = !loadColorString(text.toString(), prefs)
+                errorDialog = !loadColorString(text.toString(), prefs, ctx.getString(R.string.imported_colors_name))
             },
             neutralButtonText = stringResource(R.string.paste)
         )
@@ -283,17 +283,18 @@ private fun UnsupportedFrostedGlassBlurDialog(onDismissRequest: () -> Unit) {
         cancelButtonText = stringResource(android.R.string.ok),
         title = { Text(stringResource(R.string.frosted_glass_blur_unsupported_title)) },
         content = {
-            Text(stringResource(R.string.frosted_glass_blur_unsupported_message, deviceName.ifBlank { "this device" }))
+            val unknownDevice = stringResource(R.string.this_device)
+            Text(stringResource(R.string.frosted_glass_blur_unsupported_message, deviceName.ifBlank { unknownDevice }))
         },
         scrollContent = true
     )
 }
 
 // returns whether the string was successfully deserialized and stored in prefs
-private fun loadColorString(colorString: String, prefs: SharedPreferences): Boolean {
+private fun loadColorString(colorString: String, prefs: SharedPreferences, defaultThemeName: String): Boolean {
     try {
         val that = Json.decodeFromString<SaveThoseColors>(colorString)
-        val themeName = KeyboardTheme.getUnusedThemeName(that.name ?: "imported colors", prefs)
+        val themeName = KeyboardTheme.getUnusedThemeName(that.name ?: defaultThemeName, prefs)
         val colors = that.colors.map { ColorSetting(it.key, it.value.second, it.value.first) }
         KeyboardTheme.writeUserColors(prefs, themeName, colors)
         KeyboardTheme.writeUserMoreColors(prefs, themeName, that.moreColors)
@@ -301,7 +302,7 @@ private fun loadColorString(colorString: String, prefs: SharedPreferences): Bool
         try {
             val allColorsStringMap = Json.decodeFromString<Map<String, Int>>(colorString)
             val allColors = EnumMap<ColorType, Int>(ColorType::class.java)
-            var themeName = "imported colors"
+            var themeName = defaultThemeName
             allColorsStringMap.forEach { (key, value) ->
                 try {
                     allColors[ColorType.valueOf(key)] = value

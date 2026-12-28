@@ -153,7 +153,7 @@ fun createCloudSettings(context: Context) = listOf(
             name = setting.title,
             description = setting.description,
             onClick = {
-                Toast.makeText(context, "Testing...", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.connection_testing), Toast.LENGTH_SHORT).show()
 
                 Thread {
                     try {
@@ -169,22 +169,22 @@ fun createCloudSettings(context: Context) = listOf(
 
                         val message = response?.use { resp ->
                             if (resp.isSuccessful) {
-                                "SUCCESS: Connected to the internet!"
+                                context.getString(R.string.connection_success)
                             } else {
-                                "ERROR: Request failed."
+                                context.getString(R.string.connection_error)
                             }
-                        } ?: "ERROR: Request failed."
+                        } ?: context.getString(R.string.connection_error)
 
                         Handler(Looper.getMainLooper()).post {
                             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                         }
                     } catch (e: SecurityException) {
                         Handler(Looper.getMainLooper()).post {
-                            Toast.makeText(context, "BLOCKED: Gatekeeper intercepted request.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, context.getString(R.string.connection_blocked), Toast.LENGTH_LONG).show()
                         }
                     } catch (e: Exception) {
                         Handler(Looper.getMainLooper()).post {
-                            Toast.makeText(context, "FAILED: No network available.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, context.getString(R.string.connection_no_network), Toast.LENGTH_LONG).show()
                         }
                     }
                 }.start()

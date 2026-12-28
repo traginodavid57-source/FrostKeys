@@ -2126,7 +2126,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         });
 
         final TextView removeText = new TextView(context);
-        removeText.setText("Remove row");
+        removeText.setText(R.string.keyboard_remove_row);
         removeText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f);
         KeyboardTypeface.applyToTextView(removeText);
         removeText.setGravity(Gravity.CENTER);

@@ -366,7 +366,7 @@ fun FrostedGlassAdjustDialog(
                                         applyLivePreview(snapshot.light)
                                     }
                                 },
-                                text = { Text("Light Profile") }
+                                text = { Text(stringResource(R.string.frosted_glass_light_profile)) }
                             )
                             Tab(
                                 selected = activeProfile == "dark",
@@ -377,7 +377,7 @@ fun FrostedGlassAdjustDialog(
                                         applyLivePreview(snapshot.dark)
                                     }
                                 },
-                                text = { Text("Dark Profile") }
+                                text = { Text(stringResource(R.string.frosted_glass_dark_profile)) }
                             )
                         }
 
@@ -421,7 +421,7 @@ fun FrostedGlassAdjustDialog(
                                 }
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Text(
-                                    text = if (selectedImageUri == null) "Test with your wallpaper" else "Change wallpaper",
+                                    text = if (selectedImageUri == null) stringResource(R.string.frosted_glass_test_wallpaper_button) else stringResource(R.string.frosted_glass_change_wallpaper),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )

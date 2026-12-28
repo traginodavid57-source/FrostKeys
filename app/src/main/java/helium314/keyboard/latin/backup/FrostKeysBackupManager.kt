@@ -317,7 +317,7 @@ object FrostKeysBackupManager {
                             isValid = true,
                             isLegacyZip = true,
                             appVersion = "Legacy",
-                            createdAt = "Unknown",
+                            createdAt = context.getString(R.string.backup_unknown_date),
                             availableCategories = BackupCategory.entries.toSet()
                         )
                     } else {
@@ -327,7 +327,7 @@ object FrostKeysBackupManager {
                         )
                     }
                 }
-            } ?: BackupInspectionResult(isValid = false, errorMessage = "Cannot open file")
+            } ?: BackupInspectionResult(isValid = false, errorMessage = context.getString(R.string.backup_cannot_open))
         } catch (t: Throwable) {
             Log.e(TAG, "Inspection error", t)
             BackupInspectionResult(isValid = false, errorMessage = t.localizedMessage)

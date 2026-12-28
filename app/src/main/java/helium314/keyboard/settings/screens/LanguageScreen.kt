@@ -86,7 +86,7 @@ fun LanguageScreen(
                     modifier = Modifier.padding(top = 4.dp)
                 ) {
                     Text(
-                        "Sync Enabled Languages with OS Switcher",
+                        stringResource(R.string.sync_enabled_languages),
                         color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.labelLarge
                     )

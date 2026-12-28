@@ -261,7 +261,7 @@ fun createAdvancedSettings(context: Context) = listOf(
                     35 -> "15"
                     36 -> "16"
                     37 -> "17"
-                    else -> "version unknown"
+                    else -> ctx.getString(R.string.android_version_unknown)
                 }
                 val dynamicMax = SupportedEmojis.getDynamicMaxSdk(ctx)
                 if (it > dynamicMax) {
@@ -283,9 +283,9 @@ fun createAdvancedSettings(context: Context) = listOf(
                         35 -> "15"
                         36 -> "16"
                         37 -> "17"
-                        else -> "current version"
+                        else -> ctx.getString(R.string.android_version_current)
                     }
-                    baseDescription + "\n⚠️ Warning: Emojis above Android $supportedName are not supported by your system or font and could show as tofu."
+                    baseDescription + "\n" + ctx.getString(R.string.emoji_version_warning, supportedName)
                 } else {
                     baseDescription
                 }

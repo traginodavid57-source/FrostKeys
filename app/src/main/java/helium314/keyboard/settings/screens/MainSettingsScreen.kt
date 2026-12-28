@@ -186,7 +186,7 @@ fun MainSettingsScreen(
             )
         }
 
-        Md3ePreferenceGroup("General") {
+        Md3ePreferenceGroup(stringResource(R.string.settings_section_general)) {
             Md3ePreference(
                 icon = "language",
                 title = stringResource(R.string.language_and_layouts_title),
@@ -197,19 +197,19 @@ fun MainSettingsScreen(
             Md3ePreference(
                 icon = "tune",
                 title = stringResource(R.string.settings_screen_preferences),
-                description = "Keypress sound, vibration, and general behavior",
+                description = stringResource(R.string.settings_preferences_desc),
                 onClick = onClickPreferences
             )
             Md3ePreference(
                 icon = "palette",
                 title = stringResource(R.string.settings_screen_appearance),
-                description = "Theme, keyboard height, and visual styles",
+                description = stringResource(R.string.settings_appearance_desc),
                 onClick = onClickAppearance
             )
             Md3ePreference(
                 icon = R.drawable.ic_access_point_grid,
                 title = stringResource(R.string.settings_screen_toolbar),
-                description = "Customize the toolbar layout and pinned buttons",
+                description = stringResource(R.string.settings_toolbar_desc),
                 onClick = onClickToolbar
             )
             Md3ePreference(
@@ -221,17 +221,17 @@ fun MainSettingsScreen(
             Md3ePreference(
                 icon = "cloud",
                 title = stringResource(R.string.cloud_features),
-                description = "Gemini assistant, smart tools, and GIF searches",
+                description = stringResource(R.string.settings_cloud_desc),
                 onClick = onClickCloud,
                 isLast = true
             )
         }
         
-        Md3ePreferenceGroup("Typing & input") {
+        Md3ePreferenceGroup(stringResource(R.string.settings_section_typing)) {
             Md3ePreference(
                 icon = "gesture",
                 title = stringResource(R.string.settings_screen_gesture),
-                description = if (JniUtils.sHaveGestureLib) "Swipe typing, trail colors, and gesture actions" else stringResource(R.string.gesture_not_loaded_summary),
+                description = if (JniUtils.sHaveGestureLib) stringResource(R.string.settings_gesture_desc) else stringResource(R.string.gesture_not_loaded_summary),
                 onClick = onClickGestureTyping,
                 isFirst = true
             )
@@ -239,36 +239,36 @@ fun MainSettingsScreen(
                 Md3ePreference(
                     icon = "gesture",
                     title = stringResource(R.string.gesture_data_screen),
-                    description = "Manage data collection for gestures",
+                    description = stringResource(R.string.settings_gesture_data_desc),
                     onClick = onClickDataGathering
                 )
             }
             Md3ePreference(
                 icon = "spellcheck",
                 title = stringResource(R.string.settings_screen_correction),
-                description = "Autocorrect, block offensive words, and spacing",
+                description = stringResource(R.string.settings_correction_desc),
                 onClick = onClickTextCorrection
             )
             Md3ePreference(
                 icon = "keyboard",
                 title = stringResource(R.string.settings_screen_secondary_layouts),
-                description = "Number row, symbols, and alternative characters",
+                description = stringResource(R.string.settings_secondary_layouts_desc),
                 onClick = onClickLayouts
             )
             Md3ePreference(
                 icon = "dictionary",
                 title = stringResource(R.string.dictionary_settings_category),
-                description = "Word suggestions, emoji prediction, and personal dictionary",
+                description = stringResource(R.string.settings_dictionaries_desc),
                 onClick = onClickDictionaries,
                 isLast = true
             )
         }
         
-        Md3ePreferenceGroup("More") {
+        Md3ePreferenceGroup(stringResource(R.string.settings_section_more)) {
             Md3ePreference(
                 icon = "discover_tune",
                 title = stringResource(R.string.settings_screen_advanced),
-                description = "Debug settings, clipboard, and experimental features",
+                description = stringResource(R.string.settings_advanced_desc),
                 onClick = onClickAdvanced,
                 isFirst = true
             )
@@ -281,7 +281,7 @@ fun MainSettingsScreen(
             Md3ePreference(
                 icon = "info",
                 title = stringResource(R.string.settings_screen_about),
-                description = "App version, licenses, and privacy policy",
+                description = stringResource(R.string.settings_about_desc),
                 onClick = onClickAbout,
                 isLast = true
             )
@@ -510,7 +510,7 @@ private fun QuickSetupCard(
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        text = if (allStepsComplete) "Setup is complete!" else stringResource(R.string.quick_setup_title),
+                        text = if (allStepsComplete) stringResource(R.string.quick_setup_complete_title) else stringResource(R.string.quick_setup_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = accentColor,
@@ -526,7 +526,7 @@ private fun QuickSetupCard(
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = if (allStepsComplete) "All essential settings have been successfully configured." else stringResource(R.string.quick_setup_desc),
+                    text = if (allStepsComplete) stringResource(R.string.quick_setup_complete_desc) else stringResource(R.string.quick_setup_desc),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -671,14 +671,14 @@ private fun DiscordInviteCard(
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Join our Discord Server",
+                    text = stringResource(R.string.discord_invite_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Get announcements, sneak peeks, and share ideas! Tap here to join.",
+                    text = stringResource(R.string.discord_invite_desc),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.85f)
                 )

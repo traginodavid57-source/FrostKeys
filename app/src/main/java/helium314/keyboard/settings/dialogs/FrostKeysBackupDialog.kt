@@ -280,7 +280,7 @@ fun FrostKeysBackupDialog(
                                     ) {
                                         Column(modifier = Modifier.padding(14.dp)) {
                                             Text(
-                                                text = if (result.isLegacyZip) "Backup ZIP detectado" else "Arquivo FrostKeys (.fsk) válido! ✨",
+                                                text = if (result.isLegacyZip) stringResource(R.string.backup_legacy_detected) else stringResource(R.string.backup_valid_file),
                                                 style = MaterialTheme.typography.titleMedium,
                                                 fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -288,7 +288,7 @@ fun FrostKeysBackupDialog(
                                             if (result.createdAt.isNotEmpty()) {
                                                 Spacer(modifier = Modifier.height(4.dp))
                                                 Text(
-                                                    text = "Criado em: ${result.createdAt}",
+                                                    text = stringResource(R.string.backup_created_at, result.createdAt),
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                                                 )

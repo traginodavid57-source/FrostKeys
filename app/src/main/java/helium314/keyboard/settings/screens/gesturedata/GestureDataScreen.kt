@@ -590,10 +590,10 @@ private fun BottomBar(hasWords: Boolean, onDeleted: () -> Unit) {
             appendLink("YouTube", Links.GESTURE_DATA_VIDEO_YOUTUBE)
             appendLine()
             append("• ")
-            appendLink("FrostKeys wiki", Links.GESTURE_DATA_WIKI)
+            appendLink(stringResource(R.string.gesture_data_wiki), Links.GESTURE_DATA_WIKI)
             appendLine()
             appendLine()
-            append("Tool for visualizing gesture data:")
+            append(stringResource(R.string.gesture_data_visualizer))
             append(" ")
             appendLink("Swipe-O-Scope", Links.SWIPE_O_SCOPE)
         }

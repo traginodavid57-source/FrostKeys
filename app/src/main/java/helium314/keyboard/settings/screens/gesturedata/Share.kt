@@ -134,7 +134,7 @@ private fun createSendIntentChooser(context: Context): Intent {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
-    val chooser = Intent.createChooser(shareFileIntent, "share it").apply {
+    val chooser = Intent.createChooser(shareFileIntent, context.getString(R.string.gesture_data_share_chooser)).apply {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
         // if you are on an android older than N... you will have to just find your email in the list of apps!

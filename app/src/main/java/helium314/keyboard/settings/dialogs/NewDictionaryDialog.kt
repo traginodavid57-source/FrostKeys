@@ -110,7 +110,7 @@ fun NewDictionaryDialog(
                         val oldInfo = DictionaryInfoUtils.getDictionaryFileHeaderOrNull(dictFile)?.info(LocalConfiguration.current.locale())
                         HorizontalDivider()
                         Text(
-                            stringResource(R.string.replace_dictionary_message, type, oldInfo ?: "(no info)", info),
+                            stringResource(R.string.replace_dictionary_message, type, oldInfo ?: stringResource(R.string.dictionary_no_info), info),
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(top = 4.dp)
                         )

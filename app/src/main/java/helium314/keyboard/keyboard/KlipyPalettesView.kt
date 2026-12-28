@@ -765,7 +765,7 @@ class KlipyPalettesView @JvmOverloads constructor(
                             sendNormalGif(cachedFile)
                         }
                     } else {
-                        Toast.makeText(context, "Cloud features are disabled. Please enable them in settings.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, R.string.klipy_cloud_disabled, Toast.LENGTH_LONG).show()
                     }
                     return@launch
                 }
@@ -782,10 +782,10 @@ class KlipyPalettesView @JvmOverloads constructor(
                             getLatinIME()?.commitKlipyContent(contentUri, label, mimeType)
                         } catch (e: Exception) {
                             Log.e("KlipyPalettesView", "Failed to get URI for file", e)
-                            Toast.makeText(context.applicationContext, "Error sharing file", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context.applicationContext, R.string.klipy_share_file_error, Toast.LENGTH_SHORT).show()
                         }
                     } else {
-                        Toast.makeText(context, "Processing failed", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, R.string.klipy_processing_error, Toast.LENGTH_SHORT).show()
                     }
                 } else {
                     val rawFile = withContext(Dispatchers.IO) {
@@ -795,7 +795,7 @@ class KlipyPalettesView @JvmOverloads constructor(
                     if (rawFile != null) {
                         sendNormalGif(rawFile)
                     } else {
-                        Toast.makeText(context, "Download failed", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, R.string.klipy_download_error, Toast.LENGTH_SHORT).show()
                     }
                 }
             } finally {
@@ -1067,7 +1067,7 @@ class KlipyPalettesView @JvmOverloads constructor(
             getLatinIME()?.commitKlipyContent(contentUri, "GIF", "image/gif")
         } catch (e: Exception) {
             Log.e("KlipyPalettesView", "Failed to share GIF normally", e)
-            Toast.makeText(context.applicationContext, "Error sharing GIF", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context.applicationContext, R.string.klipy_share_gif_error, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1224,7 +1224,7 @@ class KlipyPalettesView @JvmOverloads constructor(
             val activeAdapter = if (tabAtRequest == KlipyHistoryDao.TYPE_GIF) gifsAdapter else stickersAdapter
             activeAdapter.updateItems(emptyList())
             setHistorySectionsVisible(tabAtRequest, showPinned = false, showHistoryHeading = false)
-            emptyState.text = "Cloud features are disabled. Please enable them in settings to search."
+            emptyState.text = context.getString(R.string.klipy_search_cloud_disabled)
             emptyState.visibility = View.VISIBLE
             return
         }

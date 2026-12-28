@@ -120,11 +120,11 @@ fun createAppearanceSettings(context: Context) = listOf(
             it.getStringResourceOrName("style_name_", ctx) to it
         }
         val descriptions = mapOf(
-            KeyboardTheme.STYLE_DEFAULT to "Matches the modern look and feel of the default android keyboard. Adjusts the padding scales automatically to give a familiar look.",
-            KeyboardTheme.STYLE_MATERIAL to "The classic Android Lollipop (Material Design) look with standard rectangular keys.",
-            KeyboardTheme.STYLE_HOLO to "A retro, Android KitKat-era aesthetic featuring stark, flat keys.",
-            KeyboardTheme.STYLE_ROUNDED to "A soft, bubbly design with pill-shaped keys and matching circular popups.",
-            KeyboardTheme.STYLE_CIRCLE to "A unique, minimalist layout where every individual key is a perfect circle."
+            KeyboardTheme.STYLE_DEFAULT to stringResource(R.string.style_default_desc),
+            KeyboardTheme.STYLE_MATERIAL to stringResource(R.string.style_material_desc),
+            KeyboardTheme.STYLE_HOLO to stringResource(R.string.style_holo_desc),
+            KeyboardTheme.STYLE_ROUNDED to stringResource(R.string.style_rounded_desc),
+            KeyboardTheme.STYLE_CIRCLE to stringResource(R.string.style_circle_desc)
         )
         ListPreference(
             setting = setting,

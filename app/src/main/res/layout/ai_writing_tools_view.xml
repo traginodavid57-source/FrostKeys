@@ -24,14 +24,14 @@
             android:layout_width="38dp"
             android:layout_height="38dp"
             android:src="@drawable/ic_arrow_back"
-            android:contentDescription="Back"
+            android:contentDescription="@string/dialog_close"
             android:tint="?android:attr/textColorPrimary" />
         <TextView
             android:id="@+id/tv_ai_title"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="AI Writing Tools"
+            android:text="@string/ai_writing_tools_title"
             android:textColor="?android:attr/textColorPrimary"
             android:textStyle="bold"
             android:textSize="20sp"
@@ -101,7 +101,7 @@
             android:layout_width="wrap_content" android:layout_height="40dp"
             android:background="@drawable/bg_ai_chip"
             android:foreground="?android:attr/selectableItemBackground"
-            android:text="Copy" android:textColor="?android:attr/textColorPrimary"
+            android:text="@string/copy" android:textColor="?android:attr/textColorPrimary"
             android:textAllCaps="false"
             android:paddingHorizontal="20dp"
             android:layout_marginEnd="8dp"
@@ -121,6 +121,6 @@
             android:padding="8dp"
             android:scaleType="centerInside"
             android:tint="?android:attr/textColorPrimary"
-            android:contentDescription="Delete" />
+            android:contentDescription="@string/delete" />
     </LinearLayout>
 </LinearLayout>

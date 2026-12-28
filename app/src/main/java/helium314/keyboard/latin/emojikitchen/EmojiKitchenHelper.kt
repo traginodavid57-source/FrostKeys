@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.emojikitchen
 
+import helium314.keyboard.latin.R
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -389,7 +391,7 @@ object EmojiKitchenHelper {
             val stickerFile = getOrDownloadStickerFile(context, combo)
             withContext(Dispatchers.Main) {
                 if (stickerFile == null) {
-                    Toast.makeText(context, "Erro ao carregar figurinha", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, R.string.emoji_kitchen_load_error, Toast.LENGTH_SHORT).show()
                     onComplete?.invoke(false)
                     return@withContext
                 }

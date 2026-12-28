@@ -255,7 +255,7 @@
     <string name="theme_colors_night">Cores (noite)</string>
     <string name="theme_navbar">Cor da barra de navegação</string>
     <string name="theme_name_light" tools:keep="@string/theme_name_light">Claro</string>
-    <string name="theme_name_holo_white" tools:keep="@string/theme_name_holo_white">Holo White</string>
+    <string name="theme_name_holo_white" tools:keep="@string/theme_name_holo_white">Holo branco</string>
     <string name="theme_name_dark" tools:keep="@string/theme_name_dark">Escuro</string>
     <string name="theme_name_darker" tools:keep="@string/theme_name_darker">Mais escuro</string>
     <string name="theme_name_black" tools:keep="@string/theme_name_black">Preto</string>
@@ -586,7 +586,7 @@
     <string name="custom_font_safeguard_warning">Este arquivo de fonte parece não suportar letras padrão (como \'a\') ou números.\n\nSe você carregá-lo como fonte principal do teclado, os rótulos das teclas podem aparecer completamente em branco.\n\nSe esta for uma fonte apenas de emojis ou ícones, carregue-a em \"Definir fonte de emoji personalizada a partir de arquivo\".\n\nDeseja mesmo carregar esta fonte?</string>
     <string name="custom_emoji_font_safeguard_warning">Este arquivo de fonte parece suportar letras e números padrão.\n\nIsso geralmente significa que é uma fonte de texto comum, e não uma fonte de emoji personalizada.\n\nSe você quer definir a fonte principal do teclado, carregue-a em \"Definir fonte personalizada a partir de arquivo\".\n\nDeseja mesmo carregar isso como sua fonte de emoji personalizada?</string>
     <string name="layout_myanmar_g" tools:keep="@string/layout_myanmar_g">Myanmar G</string>
-    <string name="layout_myanmar_basic" tools:keep="@string/layout_myanmar_basic">Basic</string>
+    <string name="layout_myanmar_basic" tools:keep="@string/layout_myanmar_basic">Básico</string>
     <string name="style_name_Default" tools:keep="@string/style_name_Default">Padrão</string>
     <string name="theme_name_frosted_glass">Vidro fosco</string>
     <string name="theme_frosted_glass_settings_header">Configurações do Vidro Fosco</string>

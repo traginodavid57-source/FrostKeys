@@ -55,7 +55,7 @@ class EmojiKitchenSuggestionView(
             scaleType = ImageView.ScaleType.CENTER
             setBackgroundResource(android.R.drawable.list_selector_background)
             colors.setColor(this, ColorType.KEY_TEXT)
-            contentDescription = "Fechar"
+            contentDescription = context.getString(R.string.dialog_close)
             setOnClickListener {
                 AudioAndHapticFeedbackManager.getInstance()
                     .performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, it, HapticEvent.KEY_PRESS)

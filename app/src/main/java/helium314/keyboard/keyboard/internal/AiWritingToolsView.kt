@@ -321,16 +321,15 @@ class AiWritingToolsView @JvmOverloads constructor(
             val isInitial = aiVariations.all { it.isBlank() }
             if (isInitial) {
                 text = if (userText.isBlank()) {
-                    "Please write something first to use AI writing tools."
+                    context.getString(R.string.ai_placeholder_no_text)
                 } else {
-                    "Select a tool above to begin..."
+                    context.getString(R.string.ai_placeholder_choose_tool)
                 }
             }
 
-            val isThinking = text == "Thinking..." || text.isBlank()
-            val isError = text.startsWith("Error:")
-            val isPlaceholder = text.contains("Please write something first") ||
-                               text.contains("Select a tool above")
+            val isThinking = text == context.getString(R.string.ai_thinking) || text.isBlank()
+            val isError = text.startsWith(context.getString(R.string.ai_error_prefix))
+            val isPlaceholder = isInitial
 
             holder.cancelTextReveal()
             holder.resetAppliedFeedback()
@@ -382,7 +381,7 @@ class AiWritingToolsView @JvmOverloads constructor(
                 val currentPos = holder.adapterPosition
                 if (currentPos != RecyclerView.NO_POSITION) {
                     val textToUse = aiVariations.getOrNull(currentPos) ?: ""
-                    if (textToUse.isNotBlank() && textToUse != "Thinking..." && !isPlaceholder) {
+                    if (textToUse.isNotBlank() && textToUse != context.getString(R.string.ai_thinking) && !isPlaceholder) {
                         // VIRTUAL_KEY haptic feedback
                         view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                         onReplaceClicked(textToUse)
@@ -796,12 +795,12 @@ class AiWritingToolsView @JvmOverloads constructor(
                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         val toolButtons = listOf(
-                            "Proofread" to "Proofread",
-                            "Fix Grammar" to "Fix Grammar",
-                            "Rewrite" to "Rewrite",
-                            "Professional" to "Professional",
-                            "Friendly" to "Friendly",
-                            "Old English" to "Old English"
+                            "Proofread" to context.getString(R.string.ai_tool_proofread),
+                            "Fix Grammar" to context.getString(R.string.ai_tool_fix_grammar),
+                            "Rewrite" to context.getString(R.string.ai_tool_rewrite),
+                            "Professional" to context.getString(R.string.ai_tool_professional),
+                            "Friendly" to context.getString(R.string.ai_tool_friendly),
+                            "Old English" to context.getString(R.string.ai_tool_old_english)
                         )
                         toolButtons.forEachIndexed { index, (toolName, displayText) ->
                             val isSelected = selectedTool == toolName
@@ -978,7 +977,7 @@ class AiWritingToolsView @JvmOverloads constructor(
     private fun onToolClicked(toolName: String, prompt: String) {
         if (isGenerating) return
         if (userText.isBlank()) {
-            Toast.makeText(context, "No text to process", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, R.string.ai_no_text, Toast.LENGTH_SHORT).show()
             return
         }
         isGenerating = true
@@ -991,7 +990,7 @@ class AiWritingToolsView @JvmOverloads constructor(
         (viewPager.adapter as? AiOutputAdapter)?.resetAppliedPosition()
 
         // Show thinking in all 3 pages or just first? User wants strictly 3 pages.
-        aiVariations = listOf("Thinking...", "", "")
+        aiVariations = listOf(context.getString(R.string.ai_thinking), "", "")
         copyButton.isEnabled = false
         updateButtonStates()
         viewPager.adapter?.notifyDataSetChanged()
@@ -1009,9 +1008,9 @@ class AiWritingToolsView @JvmOverloads constructor(
                     resultRevealGeneration = 0L
                     revealedResultPositions.clear()
                     val displayMessage = if (exception is SecurityException || exception.message?.contains("Gatekeeper", ignoreCase = true) == true) {
-                        "Cloud features are disabled. Please enable them in settings to use Ai writing tools"
+                        context.getString(R.string.ai_error_prefix) + " " + context.getString(R.string.ai_cloud_disabled)
                     } else {
-                        "Error: ${exception.message}"
+                        context.getString(R.string.ai_error_prefix) + " " + (exception.localizedMessage ?: context.getString(R.string.ai_generic_error))
                     }
                     aiVariations = listOf(displayMessage, "", "")
                     copyButton.isEnabled = false
@@ -1024,7 +1023,7 @@ class AiWritingToolsView @JvmOverloads constructor(
                     val padded = mutableListOf<String>()
                     padded.addAll(rawVariations.take(3))
                     while (padded.size < 3) {
-                        padded.add(if (padded.isEmpty()) "No variations returned." else "")
+                        padded.add(if (padded.isEmpty()) context.getString(R.string.ai_no_variations) else "")
                     }
                     resultRevealGeneration = requestGeneration
                     revealedResultPositions.clear()
@@ -1051,7 +1050,7 @@ class AiWritingToolsView @JvmOverloads constructor(
     }
 
     private fun onReplaceClicked(text: String) {
-        if (text.isNotBlank() && text != "Thinking...") {
+        if (text.isNotBlank() && text != context.getString(R.string.ai_thinking)) {
             val ic = inputConnection ?: getLatinIME()?.currentInputConnection
             if (ic != null) {
                 isExecutingReplacement = true
@@ -1072,7 +1071,7 @@ class AiWritingToolsView @JvmOverloads constructor(
                     postDelayed({ isExecutingReplacement = false }, 1000)
                 }
 
-                Toast.makeText(context, "Text replaced", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, R.string.ai_text_replaced, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -1080,11 +1079,11 @@ class AiWritingToolsView @JvmOverloads constructor(
     private fun onCopyClicked() {
         val currentPosition = viewPager.currentItem
         val text = aiVariations.getOrNull(currentPosition)
-        if (!text.isNullOrBlank() && text != "Thinking...") {
+        if (!text.isNullOrBlank() && text != context.getString(R.string.ai_thinking)) {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val clip = ClipData.newPlainText("AI Result", text)
+            val clip = ClipData.newPlainText(context.getString(R.string.ai_result_label), text)
             clipboard.setPrimaryClip(clip)
-            Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, R.string.toast_msg_clipboard_copy, Toast.LENGTH_SHORT).show()
         }
     }
 
