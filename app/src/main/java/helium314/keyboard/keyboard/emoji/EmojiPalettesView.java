@@ -61,6 +61,7 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.EmojiParserKt;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.latin.AudioAndHapticFeedbackManager;
 import helium314.keyboard.latin.LatinIME;
+import helium314.keyboard.latin.emojikitchen.LocalEmojiMixerView;
 import helium314.keyboard.latin.dictionary.Dictionary;
 import helium314.keyboard.latin.dictionary.DictionaryFactory;
 import helium314.keyboard.latin.R;
@@ -109,6 +110,7 @@ public final class EmojiPalettesView extends LinearLayout
     private LinearLayout mTabStrip;
     private EmojiCategoryPageIndicatorView mEmojiCategoryPageIndicatorView;
     private FrameLayout mEmojiKitchenContainer;
+    private LocalEmojiMixerView mLocalEmojiMixer;
     private KeyboardActionListener mKeyboardActionListener = KeyboardActionListener.EMPTY_LISTENER;
     private KeyboardActionListener mMainKeyboardActionListener = KeyboardActionListener.EMPTY_LISTENER;
     private final EmojiCategory mEmojiCategory;
@@ -256,10 +258,24 @@ public final class EmojiPalettesView extends LinearLayout
     }
 
     public void dismissEmojiKitchen() {
+        if (mLocalEmojiMixer != null) {
+            mLocalEmojiMixer.dispose();
+            mLocalEmojiMixer = null;
+        }
         if (mEmojiKitchenContainer != null) {
             mEmojiKitchenContainer.setVisibility(View.GONE);
             mEmojiKitchenContainer.removeAllViews();
         }
+    }
+
+    private void showLocalEmojiMixer() {
+        dismissEmojiKitchen();
+        final LatinIME ime = getLatinIME();
+        if (ime == null || mEmojiKitchenContainer == null || mSearchMode) return;
+        mLocalEmojiMixer = new LocalEmojiMixerView(getContext(), ime);
+        mEmojiKitchenContainer.addView(mLocalEmojiMixer,
+                new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        mEmojiKitchenContainer.setVisibility(View.VISIBLE);
     }
 
     private void setupInlineSearchViews() {
@@ -454,8 +470,16 @@ public final class EmojiPalettesView extends LinearLayout
      */
     @Override
     public void onReleaseKey(final Key key) {
-        addRecentKey(key);
         final int code = key.getCode();
+        if (mLocalEmojiMixer != null) {
+            final String emoji = code == KeyCode.MULTIPLE_CODE_POINTS ? key.getOutputText()
+                    : code > 0 && Character.isValidCodePoint(code) ? new String(Character.toChars(code)) : "";
+            if (emoji != null && mLocalEmojiMixer.select(emoji)) {
+                mKeyboardActionListener.onReleaseKey(code, false);
+                return;
+            }
+        }
+        addRecentKey(key);
         if (code == KeyCode.MULTIPLE_CODE_POINTS) {
             mKeyboardActionListener.onTextInput(key.getOutputText());
         } else {
@@ -505,6 +529,7 @@ public final class EmojiPalettesView extends LinearLayout
         setCurrentCategoryId(mEmojiCategory.getCurrentCategoryId(), true);
 
         setupBottomRowKeyboard(editorInfo, keyboardActionListener);
+        showLocalEmojiMixer();
         final KeyDrawParams params = new KeyDrawParams();
         params.updateParams(mEmojiLayoutParams.getBottomRowKeyboardHeight(), keyVisualAttr);
         setupSidePadding();
@@ -522,6 +547,7 @@ public final class EmojiPalettesView extends LinearLayout
             focusSearchField(true);
             return;
         }
+        dismissEmojiKitchen();
         mSearchMode = true;
         mCurrentSearchKeyboardElementId = KeyboardId.ELEMENT_ALPHABET;
 
@@ -606,6 +632,7 @@ public final class EmojiPalettesView extends LinearLayout
                 "EmojiSearch.exit", true /* logWhenOk */);
         requestLayout();
         if (restoreViews) {
+            showLocalEmojiMixer();
             post(this::restoreEmojiCategoryStrip);
         }
     }
@@ -1535,6 +1562,7 @@ public final class EmojiPalettesView extends LinearLayout
 
     public void stopEmojiPalettes() {
         if (!initialized) return;
+        dismissEmojiKitchen();
 
         if (mSearchMode) {
             exitSearchMode(false, false);

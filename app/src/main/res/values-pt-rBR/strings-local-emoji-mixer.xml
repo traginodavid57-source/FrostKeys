@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="local_emoji_mix">Misturar emojis (offline)</string>
+    <string name="local_emoji_mix_choose_first">Escolha o primeiro emoji</string>
+    <string name="local_emoji_mix_choose_second">%1$s + Escolha o segundo emoji</string>
+    <string name="local_emoji_mix_reset">Reiniciar</string>
+    <string name="local_emoji_mix_send">Enviar figurinha, variação %1$d</string>
+    <string name="local_emoji_mix_not_available">Este emoji ainda não está na coleção offline.</string>
+    <string name="local_emoji_mix_unsupported">Este aplicativo não aceita figurinhas do teclado.</string>
+</resources>

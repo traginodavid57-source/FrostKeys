@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="local_emoji_mix">Mix emojis (offline)</string>
+    <string name="local_emoji_mix_choose_first">Choose the first emoji</string>
+    <string name="local_emoji_mix_choose_second">%1$s + Choose the second emoji</string>
+    <string name="local_emoji_mix_reset">Reset</string>
+    <string name="local_emoji_mix_send">Send sticker, variation %1$d</string>
+    <string name="local_emoji_mix_not_available">This emoji is not in the offline collection yet.</string>
+    <string name="local_emoji_mix_unsupported">This app does not accept stickers from the keyboard.</string>
+</resources>
