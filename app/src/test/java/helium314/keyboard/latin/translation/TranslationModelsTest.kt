@@ -4,6 +4,9 @@ package helium314.keyboard.latin.translation
 import android.content.Context
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
+import com.optimaize.langdetect.LanguageDetectorBuilder
+import com.optimaize.langdetect.ngram.NgramExtractors
+import com.optimaize.langdetect.profiles.LanguageProfileReader
 import androidx.test.core.app.ApplicationProvider
 import helium314.keyboard.latin.cloud.CloudManager
 import helium314.keyboard.latin.utils.prefs
@@ -158,7 +161,10 @@ class TranslationModelsTest {
     fun onnxCatalogUsesPinnedQuantizedModelsAndUniquePaths() {
         val app = ApplicationProvider.getApplicationContext<Context>()
         val definitions = readOnnxDefinitions(app)
-        assertEquals(setOf("enzh", "zhen", "enes", "esen"), definitions.keys)
+        assertEquals(66, definitions.size)
+        assertTrue(definitions.keys.containsAll(setOf("enzh", "zhen", "enes", "esen",
+            "ende", "ruen", "enhi", "koen", "enxh", "node")))
+        assertTrue(definitions.values.all { it.license in setOf("apache-2.0", "cc-by-4.0") })
         assertEquals("cc-by-4.0", definitions.getValue("zhen").license)
         definitions.forEach { (pair, definition) ->
             assertEquals(setOf("config.json", "generation.json", "tokenmap.json", "srcvocab.spm",
@@ -212,6 +218,19 @@ class TranslationModelsTest {
         for (bad in listOf("ab", "abd", "abcd")) {
             assertFailsWith<IOException> { file.verify(bad.byteInputStream()) }
         }
+    }
+
+    @Test
+    fun autoDetectionHandlesPortugueseChatAbbreviations() {
+        val detector = LanguageDetectorBuilder.create(NgramExtractors.standard())
+            .withProfiles(LanguageProfileReader().readAllBuiltIn())
+            .minimalConfidence(0.7)
+            .build()
+        assertEquals("pt", detectTranslationLanguage(detector, "Oi como vc está?"))
+        assertEquals("pt", detectTranslationLanguage(detector, "Olá, como você está?"))
+        assertEquals("en", detectTranslationLanguage(detector, "Hey how are you?"))
+        assertEquals("es", detectTranslationLanguage(detector, "Buenos días"))
+        assertEquals(null, detectTranslationLanguage(detector, "vc"))
     }
 
     @Test

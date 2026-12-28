@@ -103,8 +103,9 @@ Execute `./gradlew testRunTestsUnitTest` com Java 21 para o Robolectric no SDK 3
 
 ## Segunda engine: ONNX Runtime
 
-O catálogo experimental inicial oferece quatro pacotes OPUS-MT quantizados
-(en↔zh e en↔es), cerca de 111 MiB por direção. Eles usam o encoder e o decoder
+O catálogo experimental oferece 66 pacotes OPUS-MT quantizados em 28 idiomas,
+com aproximadamente 52–127 MiB por direção. Os quatro pacotes iniciais mantêm
+seus arquivos, versões e hashes originais. Eles usam o encoder e o decoder
 merged com cache de atenção. A seleção Automático prefere pacotes instalados,
 depois Bergamot, e pode combinar engines via inglês. Selecionar uma engine
 explicitamente restringe as rotas a ela.
@@ -115,8 +116,12 @@ O Runtime vem do AAR oficial 1.23.2; os pesos só são baixados sob demanda.
 As duas bibliotecas ARM64 extraídas do AAR oficial têm alinhamento de 16 KiB
 (0x4000) e não declaram dependência de libc++_shared.so. A engine Kotlin foi
 compilada isoladamente contra as classes do AAR.
-Os quatro encoders e decoders passaram por SHA-256 e inferência local em host
-com ONNX Runtime 1.23.2 e SentencePiece. A execução Android ainda precisa
+Os quatro pacotes iniciais e seis novos (en→de, ko→en, en→hi, ru→en, no→de, en→xh)
+passaram por SHA-256 dos pesos e inferência local em host com ONNX Runtime 1.23.2
+e SentencePiece. Os demais foram verificados estruturalmente: licença do modelo
+original, revisões fixas, metadados LFS dos pesos, SHA-256 e tamanho de todos os
+arquivos menores, configuração Marian, tokenizadores e vocabulário compatíveis.
+Ainda não houve inferência individual com todos os 66 pacotes. A execução Android ainda precisa
 ser validada com o binário recompilado (especialmente memória, velocidade,
 cancelamento e UI simultânea).
 

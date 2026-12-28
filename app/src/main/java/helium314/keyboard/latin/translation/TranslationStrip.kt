@@ -19,6 +19,7 @@ import helium314.keyboard.latin.FrostedGlassHelper
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
+import com.optimaize.langdetect.LanguageDetector
 import com.optimaize.langdetect.LanguageDetectorBuilder
 import com.optimaize.langdetect.i18n.LdLocale
 import com.optimaize.langdetect.ngram.NgramExtractors
@@ -168,9 +169,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
     }
 
     private suspend fun detect(text: String): String? = withContext(Dispatchers.Default) {
-        if (text.count { it.isLetter() } < 4) return@withContext null
-        val language = detector.detect(text).orNull()?.language
-        if (language == "no") "nb" else language
+        detectTranslationLanguage(detector, text)
     }
 
     init {
@@ -252,6 +251,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
             if ((!automatic && !ready) || (!live && !requested)) return@LaunchedEffect
             delay(400)
             if (live && draft.isEmpty()) {
+                if (automatic) detected = null
                 if (rendered.isNotEmpty()) publish("")
                 return@LaunchedEffect
             }
@@ -265,6 +265,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
             try {
                 val from = if (automatic) detect(text) else source
                 if (from == null) {
+                    detected = null
                     message = R.string.translation_uncertain
                     return@LaunchedEffect
                 }
@@ -317,7 +318,8 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
             }
             if (hasOnnx) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.translation_engine), style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(R.string.translation_engine), style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface)
                     Spacer(Modifier.width(6.dp))
                     EngineSelector(preference) {
                         preference = it
@@ -327,7 +329,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                     if (steps.isNotEmpty()) {
                         Text(steps.map { it.engineName }.distinct().joinToString(" + "),
                             modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -355,10 +357,12 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                 }
                 Column(Modifier.weight(1f).heightIn(max = 74.dp).verticalScroll(rememberScrollState())) {
                     if (automatic && origin != null) {
-                        Text(languageName(origin, locale), style = MaterialTheme.typography.labelSmall)
+                        Text(languageName(origin, locale), style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface)
                     }
                     if (steps.size == 2) {
-                        Text(stringResource(R.string.translation_via), style = MaterialTheme.typography.labelSmall)
+                        Text(stringResource(R.string.translation_via), style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface)
                     }
                     Text(text, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
                 }
@@ -507,6 +511,18 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
             }
         }
     }
+}
+
+internal fun detectTranslationLanguage(detector: LanguageDetector, text: String): String? {
+    if (text.count { it.isLetter() } < 4) return null
+    val raw = detector.detect(text).orNull()?.language
+    if (raw != null) return if (raw == "no") "nb" else raw
+    // Informal PT-BR abbreviations can lower confidence below the detector's
+    // threshold. Retry only if a known abbreviation was expanded and the
+    // detector independently identifies Portuguese after normalization.
+    val normalized = normalizeTranslationInput(text, "pt")
+    if (normalized != text && detector.detect(normalized).orNull()?.language == "pt") return "pt"
+    return null
 }
 
 private fun normalizeTranslationInput(text: String, language: String): String {
