@@ -6,8 +6,10 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.text.InputType
 import android.view.Gravity
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -15,52 +17,75 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import androidx.core.view.inputmethod.EditorInfoCompat
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
+import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.dpToPx
+import helium314.keyboard.latin.utils.prefs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Explicit mixing modes; selecting an emoji here never edits the app's text. */
+/** Automatic sticker suggestions above the existing emoji grid. Emoji keys always type normally. */
 class LocalEmojiMixerView(context: Context, private val ime: LatinIME) : LinearLayout(context) {
+    private data class Snapshot(
+        val connection: InputConnection,
+        val editor: EditorInfo,
+        val suffix: EmojiKitchenSuffix,
+        val mode: String
+    )
+
+    private data class Preview(val bitmap: Bitmap, val online: Boolean)
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var refreshJob: Job? = null
     private var renderJob: Job? = null
-    private var active = false
-    private var online = false
-    private var onlineReady = false
-    private var first: String? = null
-    private var second: String? = null
     private var generation = 0
+    private var current: Snapshot? = null
     private var sending = false
+    private var selectionCollapsed = true
+    private var disposed = false
+    private var mode = readMode()
     private val colors get() = Settings.getValues().mColors
+    private val previews = LinearLayout(context).apply {
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+    private val previewScroll = HorizontalScrollView(context).apply {
+        isHorizontalScrollBarEnabled = false
+        visibility = GONE
+        addView(previews, android.widget.FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+    }
 
     init {
         orientation = VERTICAL
-        reset()
+        buildPanel()
     }
+
+    private fun readMode(): String = runCatching {
+        context.prefs().getString(Settings.PREF_EMOJI_KITCHEN_MODE, Defaults.PREF_EMOJI_KITCHEN_MODE)
+    }.getOrNull()?.takeIf { it == "online" || it == "offline" || it == "off" } ?: Defaults.PREF_EMOJI_KITCHEN_MODE
 
     private fun permitted(): Boolean {
         val info = ime.currentInputEditorInfo ?: return false
         if (Settings.getValues().mIncognitoModeEnabled ||
             info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0) return false
         val type = info.inputType
-        return (type and android.text.InputType.TYPE_MASK_CLASS) == android.text.InputType.TYPE_CLASS_TEXT &&
-            (type and android.text.InputType.TYPE_MASK_VARIATION) in setOf(
-                android.text.InputType.TYPE_TEXT_VARIATION_NORMAL,
-                android.text.InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE,
-                android.text.InputType.TYPE_TEXT_VARIATION_LONG_MESSAGE,
-                android.text.InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT
+        return (type and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT &&
+            (type and InputType.TYPE_MASK_VARIATION) in setOf(
+                InputType.TYPE_TEXT_VARIATION_NORMAL,
+                InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE,
+                InputType.TYPE_TEXT_VARIATION_LONG_MESSAGE,
+                InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT
             )
     }
 
@@ -69,78 +94,29 @@ class LocalEmojiMixerView(context: Context, private val ime: LatinIME) : LinearL
         val supported = EditorInfoCompat.getContentMimeTypes(info)
         fun accepts(mime: String) = supported.any { ClipDescription.compareMimeTypes(mime, it) }
         return when {
-            accepts("image/webp.wasticker") || accepts("image/webp") -> "image/webp.wasticker"
+            accepts("image/webp.wasticker") -> "image/webp.wasticker"
+            accepts("image/webp") -> "image/webp"
             accepts("image/png") -> "image/png"
             else -> null
         }
     }
 
-    private fun button(label: CharSequence, action: () -> Unit) = TextView(context).apply {
+    private fun button(label: CharSequence, checked: Boolean = false, action: () -> Unit) = TextView(context).apply {
         text = label
-        textSize = 14f
+        textSize = 12f
         gravity = Gravity.CENTER
         setTextColor(colors.get(ColorType.KEY_TEXT))
-        setPadding(10.dpToPx(resources), 0, 10.dpToPx(resources), 0)
-        minHeight = 44.dpToPx(resources)
+        setPadding(5.dpToPx(resources), 0, 5.dpToPx(resources), 0)
+        minHeight = 36.dpToPx(resources)
         background = GradientDrawable().apply {
             setColor(this@LocalEmojiMixerView.colors.get(ColorType.ACTION_KEY_BACKGROUND))
             cornerRadius = 14.dpToPx(resources).toFloat()
-            alpha = 110
+            alpha = if (checked) 170 else 60
         }
+        isSelected = checked
         isClickable = true
         isFocusable = true
         setOnClickListener { action() }
-    }
-
-    private fun row() = LinearLayout(context).apply {
-        orientation = HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-    }
-
-    private fun scrollRow(): LinearLayout {
-        val strip = row()
-        val scroll = HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(strip, android.widget.FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
-        }
-        addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        return strip
-    }
-
-    fun dispose() {
-        generation++
-        renderJob?.cancel()
-        renderJob = null
-        sending = false
-        active = false
-        online = false
-        onlineReady = false
-        first = null
-        second = null
-    }
-
-    fun reset() {
-        dispose()
-        removeAllViews()
-        if (!permitted()) return
-        val modes = row()
-        modes.addView(button(context.getString(R.string.emoji_kitchen_online)) { open(onlineMode = true) },
-            LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        modes.addView(button(context.getString(R.string.local_emoji_mix)) { open(onlineMode = false) },
-            LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        addView(modes, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-    }
-
-    private fun open(onlineMode: Boolean) {
-        if (!permitted()) return
-        if (supportedMime() == null) {
-            Toast.makeText(context, R.string.local_emoji_mix_unsupported, Toast.LENGTH_SHORT).show()
-            return
-        }
-        active = true
-        online = onlineMode
-        onlineReady = !onlineMode
-        showPicker()
     }
 
     private fun note(label: CharSequence) = TextView(context).apply {
@@ -148,171 +124,181 @@ class LocalEmojiMixerView(context: Context, private val ime: LatinIME) : LinearL
         textSize = 12f
         gravity = Gravity.CENTER
         setTextColor(colors.get(ColorType.KEY_TEXT))
-        setPadding(4.dpToPx(resources), 2.dpToPx(resources), 4.dpToPx(resources), 2.dpToPx(resources))
+        setPadding(6.dpToPx(resources), 3.dpToPx(resources), 6.dpToPx(resources), 3.dpToPx(resources))
     }
 
-    private fun emojiOptions(options: List<String>) {
-        val list = RecyclerView(context).apply {
-            layoutManager = LinearLayoutManager(context, RecyclerView.HORIZONTAL, false)
-            adapter = object : RecyclerView.Adapter<EmojiOption>() {
-                override fun getItemCount() = options.size
-                override fun onCreateViewHolder(parent: android.view.ViewGroup, viewType: Int): EmojiOption {
-                    val view = button("") { }.apply {
-                        textSize = 23f
-                        layoutParams = RecyclerView.LayoutParams(44.dpToPx(resources), 46.dpToPx(resources))
-                    }
-                    return EmojiOption(view)
-                }
-                override fun onBindViewHolder(holder: EmojiOption, position: Int) {
-                    val emoji = options[position]
-                    holder.label.text = emoji
-                    holder.label.setOnClickListener { select(emoji) }
-                }
-            }
-        }
-        addView(list, LayoutParams(LayoutParams.MATCH_PARENT, 46.dpToPx(resources)))
-    }
-
-    private class EmojiOption(val label: TextView) : RecyclerView.ViewHolder(label)
-
-    /** Returns true while the explicit picker owns emoji taps (including unsupported picks). */
-    fun select(emoji: String): Boolean {
-        if (!active) return false
-        if (!permitted()) {
-            reset()
-            return true
-        }
-        if (sending || (online && !onlineReady)) return true
-        val supported = if (online) EmojiKitchenHelper.canonicalEmoji(context, emoji)
-            else LocalEmojiMixer.supported(emoji)
-        if (supported == null) {
-            Toast.makeText(context, if (online) R.string.emoji_kitchen_pair_unavailable
-                else R.string.local_emoji_mix_not_available, Toast.LENGTH_SHORT).show()
-            return true
-        }
-        if (first == null || second != null) {
-            first = supported
-            second = null
-        } else {
-            val left = first ?: return true
-            if (online && EmojiKitchenHelper.getCombination(context, left, supported) == null) {
-                Toast.makeText(context, R.string.emoji_kitchen_pair_unavailable, Toast.LENGTH_SHORT).show()
-                return true
-            }
-            second = supported
-        }
-        showPicker()
-        return true
-    }
-
-    private fun showPicker() {
-        val token = ++generation
-        renderJob?.cancel()
+    private fun buildPanel() {
         removeAllViews()
-        val header = row()
-        header.addView(button("×") { reset() }.apply {
-            contentDescription = context.getString(R.string.dialog_close)
-        }, LayoutParams(44.dpToPx(resources), LayoutParams.WRAP_CONTENT))
-        val left = first
-        val right = second
-        val title = TextView(context).apply {
-            text = when {
-                left == null -> context.getString(R.string.local_emoji_mix_choose_first)
-                right == null -> context.getString(R.string.local_emoji_mix_choose_second, left)
-                else -> "$left + $right"
-            }
-            gravity = Gravity.CENTER
-            textSize = 15f
-            setTextColor(colors.get(ColorType.KEY_TEXT))
-        }
-        header.addView(title, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        if (left != null) header.addView(button(context.getString(R.string.local_emoji_mix_reset)) {
-            if (!sending) {
-                first = null
-                second = null
-                showPicker()
-            }
-        })
-        addView(header, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        if (online) addView(note(context.getString(R.string.emoji_kitchen_source)),
-            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        if (left == null || right == null) {
-            if (!online) {
-                emojiOptions(LocalEmojiMixer.emojis)
-                return
-            }
-            val loading = note(context.getString(R.string.emoji_kitchen_loading))
-            addView(loading)
-            renderJob = scope.launch {
-                try {
-                    val options = withContext(Dispatchers.IO) {
-                        if (left == null) EmojiKitchenHelper.getSupportedEmojis(context)
-                        else EmojiKitchenHelper.getCombinations(context, left, Int.MAX_VALUE)
-                            .map { EmojiKitchenHelper.fromCodepoint(it.rightCodepoint) }
-                    }
-                    if (token != generation || !active || !permitted()) return@launch
-                    onlineReady = options.isNotEmpty()
-                    removeView(loading)
-                    if (onlineReady) emojiOptions(options)
-                    else addView(button(context.getString(R.string.emoji_kitchen_retry)) { showPicker() })
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    if (token == generation) {
-                        removeView(loading)
-                        addView(button(context.getString(R.string.emoji_kitchen_retry)) { showPicker() })
-                    }
-                }
-            }
+        if (!permitted() || supportedMime() == null) {
+            visibility = GONE
             return
         }
+        visibility = VISIBLE
+        val header = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(note(context.getString(R.string.emoji_kitchen_title)),
+            LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        for ((key, label) in listOf(
+            "offline" to R.string.emoji_kitchen_mode_offline,
+            "online" to R.string.emoji_kitchen_mode_online,
+            "off" to R.string.emoji_kitchen_mode_off
+        )) {
+            header.addView(button(context.getString(label), key == mode) { changeMode(key) },
+                LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                    marginEnd = 3.dpToPx(resources)
+                })
+        }
+        addView(header, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        addView(previewScroll, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+    }
 
-        val previews = scrollRow()
-        val onlineMode = online
-        val loading = note(context.getString(R.string.emoji_kitchen_loading))
-        previews.addView(loading)
+    private fun changeMode(value: String) {
+        if (!permitted() || mode == value) return
+        // Choosing Online explicitly enables future requests for the selected emoji pair only.
+        context.prefs().edit().putString(Settings.PREF_EMOJI_KITCHEN_MODE, value).apply()
+        mode = value
+        clearSuggestions()
+        buildPanel()
+        requestRefresh()
+    }
+
+    private fun clearSuggestions() {
+        generation++
+        renderJob?.cancel()
+        renderJob = null
+        current = null
+        sending = false
+        previews.removeAllViews()
+        previewScroll.visibility = GONE
+    }
+
+    fun dispose() {
+        disposed = true
+        refreshJob?.cancel()
+        clearSuggestions()
+    }
+
+    /** Called after typing, deletion and cursor changes, not on key press before the edit. */
+    fun onSelectionChanged(collapsed: Boolean) {
+        selectionCollapsed = collapsed
+        if (!collapsed) {
+            refreshJob?.cancel()
+            clearSuggestions()
+        } else requestRefresh()
+    }
+
+    fun requestRefresh() {
+        if (disposed) return
+        refreshJob?.cancel()
+        refreshJob = scope.launch {
+            // Debounce rapid emoji taps so we don't request intermediate combinations.
+            delay(180)
+            refreshNow()
+        }
+    }
+
+    private fun capture(): Snapshot? {
+        if (disposed || mode == "off" || !selectionCollapsed || !isAttachedToWindow ||
+            !ime.isInputViewShown || !KeyboardSwitcher.getInstance().isShowingEmojiPalettes ||
+            !permitted() || supportedMime() == null) return null
+        val connection = ime.currentInputConnection ?: return null
+        val editor = ime.currentInputEditorInfo ?: return null
+        val suffix = runCatching {
+            if (!connection.getSelectedText(0).isNullOrEmpty()) null
+            else trailingEmojiSuffix(connection.getTextBeforeCursor(64, 0)?.toString().orEmpty())
+        }.getOrNull() ?: return null
+        return Snapshot(connection, editor, suffix, mode)
+    }
+
+    private fun matches(expected: Snapshot): Boolean {
+        val actual = capture() ?: return false
+        return actual.connection === expected.connection && actual.editor === expected.editor &&
+            actual.suffix == expected.suffix && actual.mode == expected.mode
+    }
+
+    private fun refreshNow(force: Boolean = false) {
+        val storedMode = readMode()
+        if (storedMode != mode) {
+            mode = storedMode
+            clearSuggestions()
+            buildPanel()
+        }
+        if (!permitted() || supportedMime() == null) {
+            clearSuggestions()
+            visibility = GONE
+            return
+        }
+        if (visibility != VISIBLE) buildPanel()
+        val snapshot = capture()
+        if (snapshot == null) {
+            if (current != null) clearSuggestions()
+            return
+        }
+        if (!force && current?.let {
+                it.connection === snapshot.connection && it.editor === snapshot.editor &&
+                    it.suffix == snapshot.suffix && it.mode == snapshot.mode
+            } == true) return
+        clearSuggestions()
+        current = snapshot
+        val token = generation
+        previews.addView(note(context.getString(R.string.emoji_kitchen_loading)))
+        previewScroll.visibility = VISIBLE
         renderJob = scope.launch {
             try {
-                val bitmaps = withContext(Dispatchers.IO) {
-                    if (onlineMode) {
+                val result = withContext(Dispatchers.IO) {
+                    val left = snapshot.suffix.first
+                    val right = snapshot.suffix.second
+                    if (snapshot.mode == "online") {
                         val combo = EmojiKitchenHelper.getCombination(context, left, right)
-                        listOfNotNull(combo?.let { EmojiKitchenImageCache.load(context, it) })
-                    } else (0 until LocalEmojiMixer.VARIANTS).map { LocalEmojiMixer.render(context, left, right, it) }
+                        val bitmap = combo?.let { EmojiKitchenImageCache.load(context, it) }
+                        if (bitmap != null) return@withContext listOf(Preview(bitmap, true))
+                    }
+                    if (LocalEmojiMixer.supported(left) == null || LocalEmojiMixer.supported(right) == null) {
+                        emptyList()
+                    } else {
+                        (0 until LocalEmojiMixer.VARIANTS).map { Preview(LocalEmojiMixer.render(context, left, right, it), false) }
+                    }
                 }
-                if (token != generation || !active || !permitted()) return@launch
-                previews.removeView(loading)
-                if (bitmaps.isEmpty()) {
-                    previews.addView(button(context.getString(R.string.emoji_kitchen_retry)) { showPicker() })
-                    previews.addView(note(context.getString(R.string.emoji_kitchen_download_failed)))
+                if (token != generation || !matches(snapshot)) return@launch
+                previews.removeAllViews()
+                if (result.isEmpty()) {
+                    previews.addView(note(context.getString(R.string.emoji_kitchen_pair_unavailable)))
+                    if (snapshot.mode == "online") {
+                        previews.addView(button(context.getString(R.string.emoji_kitchen_retry)) { refreshNow(force = true) })
+                    }
+                    return@launch
                 }
-                bitmaps.forEachIndexed { index, bitmap ->
+                if (snapshot.mode == "online" && result.none { it.online }) {
+                    previews.addView(note(context.getString(R.string.emoji_kitchen_offline_fallback)))
+                    previews.addView(button(context.getString(R.string.emoji_kitchen_retry)) { refreshNow(force = true) })
+                }
+                for ((index, preview) in result.withIndex()) {
                     previews.addView(ImageView(context).apply {
-                        setImageBitmap(bitmap)
+                        setImageBitmap(preview.bitmap)
                         scaleType = ImageView.ScaleType.FIT_CENTER
                         contentDescription = context.getString(R.string.local_emoji_mix_send, index + 1)
                         isClickable = true
                         isFocusable = true
-                        setOnClickListener { send(bitmap, token) }
+                        setOnClickListener { send(preview, snapshot, token) }
                     }, LayoutParams(54.dpToPx(resources), 54.dpToPx(resources)).apply { marginEnd = 5.dpToPx(resources) })
                 }
+                if (result.any { it.online }) previews.addView(note(context.getString(R.string.emoji_kitchen_auto_source)))
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 if (token == generation) {
-                    previews.removeView(loading)
-                    previews.addView(button(context.getString(R.string.emoji_kitchen_retry)) { showPicker() })
-                    Toast.makeText(context, R.string.emoji_kitchen_load_error, Toast.LENGTH_SHORT).show()
+                    previews.removeAllViews()
+                    previews.addView(button(context.getString(R.string.emoji_kitchen_retry)) { refreshNow(force = true) })
                 }
             }
         }
     }
 
-    private fun send(bitmap: Bitmap, token: Int) {
-        if (sending || token != generation || !active || !permitted()) return
+    private fun send(preview: Preview, snapshot: Snapshot, token: Int) {
+        if (sending || token != generation || !matches(snapshot)) return
         val mime = supportedMime() ?: return
-        val connection = ime.currentInputConnection ?: return
-        val editor = ime.currentInputEditorInfo ?: return
-        val description = context.getString(if (online) R.string.emoji_kitchen_credit else R.string.local_emoji_mix)
         sending = true
         scope.launch {
             var file: File? = null
@@ -330,7 +316,7 @@ class LocalEmojiMixerView(context: Context, private val ime: LatinIME) : LinearL
                             val format = if (png) Bitmap.CompressFormat.PNG
                             else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSLESS
                             else Bitmap.CompressFormat.WEBP
-                            check(bitmap.compress(format, 100, it))
+                            check(preview.bitmap.compress(format, 100, it))
                         }
                         output
                     } catch (e: Exception) {
@@ -339,12 +325,18 @@ class LocalEmojiMixerView(context: Context, private val ime: LatinIME) : LinearL
                     }
                 }
                 file = outputFile
-                if (token != generation || !active || !isAttachedToWindow || !permitted() ||
-                    !KeyboardSwitcher.getInstance().isShowingEmojiPalettes ||
-                    ime.currentInputConnection !== connection || ime.currentInputEditorInfo !== editor) return@launch
+                if (token != generation || !matches(snapshot)) return@launch
                 val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outputFile)
+                val description = context.getString(if (preview.online) R.string.emoji_kitchen_credit else R.string.local_emoji_mix)
                 committed = ime.commitKlipyContent(uri, description, mime)
-                if (committed) reset()
+                // Never delete guessed text or delete before the target has accepted the sticker.
+                // Some apps clear/move the input when committing media; leave that alone.
+                if (committed) {
+                    if (matches(snapshot)) {
+                        snapshot.connection.deleteSurroundingText(snapshot.suffix.text.length, 0)
+                    }
+                    clearSuggestions()
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

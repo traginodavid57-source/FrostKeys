@@ -83,6 +83,7 @@ fun TextCorrectionScreen(
         if (suggestionsEnabled) Settings.PREF_CENTER_SUGGESTION_TEXT_TO_ENTER else null,
         if (suggestionsEnabled) Settings.PREF_USE_5_WORD_SUGGESTION_CHIPS else null,
         if (suggestionsEnabled || autocorrectEnabled) Settings.PREF_SUGGEST_EMOJIS else null,
+        Settings.PREF_EMOJI_KITCHEN_MODE,
         if (suggestionsEnabled || autocorrectEnabled) Settings.PREF_INLINE_EMOJI_SEARCH else null,
         Settings.PREF_KEY_USE_PERSONALIZED_DICTS,
         Settings.PREF_BIGRAM_PREDICTIONS,
@@ -276,6 +277,16 @@ fun createCorrectionSettings(context: Context) = listOf(
         context, Settings.PREF_SUGGEST_EMOJIS, R.string.suggest_emojis, R.string.suggest_emojis_summary
     ) {
         SwitchPreferenceWithEmojiDictWarning(it, Defaults.PREF_SUGGEST_EMOJIS)
+    },
+    Setting(context, Settings.PREF_EMOJI_KITCHEN_MODE, R.string.emoji_kitchen_title, R.string.emoji_kitchen_auto_summary) { setting ->
+        val onlineDescription = stringResource(R.string.emoji_kitchen_auto_summary)
+        val items = listOf(
+            stringResource(R.string.emoji_kitchen_mode_offline) to "offline",
+            stringResource(R.string.emoji_kitchen_mode_online) to "online",
+            stringResource(R.string.emoji_kitchen_mode_off) to "off"
+        )
+        ListPreference(setting, items, Defaults.PREF_EMOJI_KITCHEN_MODE,
+            itemDescriptions = { if (it == "online") onlineDescription else null })
     },
     Setting(
         context, Settings.PREF_INLINE_EMOJI_SEARCH, R.string.inline_emoji_search, R.string.inline_emoji_search_summary) {

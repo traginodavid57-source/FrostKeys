@@ -21,7 +21,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
-import java.io.InputStream
+import java.io.BufferedInputStream
+import java.io.FileNotFoundException
 import java.text.BreakIterator
 import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
@@ -40,7 +41,7 @@ data class TextCombosResult(
 
 object EmojiKitchenHelper {
     private const val TAG = "EmojiKitchenHelper"
-    private const val ASSET_FILE = "emojikitchen/emojikitchen_data.bin.gz"
+    private const val ASSET_FILE = "emojikitchen/emojikitchen_data.pack"
 
     private val helperScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val httpClient by lazy {
@@ -65,15 +66,30 @@ object EmojiKitchenHelper {
         synchronized(initLock) {
             if (isInitialized) return
             try {
-                val inputStream: InputStream = context.assets.open(ASSET_FILE)
-                val gzipStream = GZIPInputStream(inputStream)
-                val data = gzipStream.readBytes()
-                gzipStream.close()
-                inputStream.close()
+                // AAPT may unpack assets ending in .gz and strip their extension.
+                // The .pack name preserves the gzip bytes. Also accept the old APK layout.
+                val inputStream = try {
+                    context.assets.open(ASSET_FILE)
+                } catch (_: FileNotFoundException) {
+                    try {
+                        context.assets.open("emojikitchen/emojikitchen_data.bin")
+                    } catch (_: FileNotFoundException) {
+                        context.assets.open("emojikitchen/emojikitchen_data.bin.gz")
+                    }
+                }
+                val data = inputStream.use { raw ->
+                    BufferedInputStream(raw).use { buffered ->
+                        buffered.mark(2)
+                        val zipped = buffered.read() == 0x1f && buffered.read() == 0x8b
+                        buffered.reset()
+                        if (zipped) GZIPInputStream(buffered).use { it.readBytes() } else buffered.readBytes()
+                    }
+                }
 
                 var offset = 0
                 val numEmojis = ((data[offset].toInt() and 0xFF) shl 8) or (data[offset + 1].toInt() and 0xFF)
                 offset += 2
+                require(numEmojis in 1..4096)
 
                 val emojiList = ArrayList<String>(numEmojis)
                 for (i in 0 until numEmojis) {
@@ -92,6 +108,7 @@ object EmojiKitchenHelper {
 
                 val numDates = data[offset].toInt() and 0xFF
                 offset += 1
+                require(numDates in 1..128)
                 val dateList = ArrayList<String>(numDates)
                 for (i in 0 until numDates) {
                     val len = data[offset].toInt() and 0xFF
@@ -120,6 +137,7 @@ object EmojiKitchenHelper {
                     comboByteWritePos += bytesToCopy
                 }
 
+                require(offset == data.size)
                 isInitialized = true
                 Log.i(TAG, "EmojiKitchen initialized: ${emojis.size} emojis, ${dates.size} dates")
             } catch (e: Exception) {

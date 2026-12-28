@@ -276,6 +276,15 @@ public final class EmojiPalettesView extends LinearLayout
         mEmojiKitchenContainer.addView(mLocalEmojiMixer,
                 new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         mEmojiKitchenContainer.setVisibility(View.VISIBLE);
+        mLocalEmojiMixer.requestRefresh();
+    }
+
+    public void onEmojiKitchenInputChanged() {
+        if (mLocalEmojiMixer != null && !mSearchMode) mLocalEmojiMixer.requestRefresh();
+    }
+
+    public void onEmojiKitchenSelectionChanged(boolean collapsed) {
+        if (mLocalEmojiMixer != null && !mSearchMode) mLocalEmojiMixer.onSelectionChanged(collapsed);
     }
 
     private void setupInlineSearchViews() {
@@ -471,14 +480,6 @@ public final class EmojiPalettesView extends LinearLayout
     @Override
     public void onReleaseKey(final Key key) {
         final int code = key.getCode();
-        if (mLocalEmojiMixer != null) {
-            final String emoji = code == KeyCode.MULTIPLE_CODE_POINTS ? key.getOutputText()
-                    : code > 0 && Character.isValidCodePoint(code) ? new String(Character.toChars(code)) : "";
-            if (emoji != null && mLocalEmojiMixer.select(emoji)) {
-                mKeyboardActionListener.onReleaseKey(code, false);
-                return;
-            }
-        }
         addRecentKey(key);
         if (code == KeyCode.MULTIPLE_CODE_POINTS) {
             mKeyboardActionListener.onTextInput(key.getOutputText());

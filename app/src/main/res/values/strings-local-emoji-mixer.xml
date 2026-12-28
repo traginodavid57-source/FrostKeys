@@ -15,4 +15,10 @@
     <string name="emoji_kitchen_loading">Loading…</string>
     <string name="emoji_kitchen_retry">Retry</string>
     <string name="emoji_kitchen_download_failed">Image unavailable. Check your connection or choose offline mode.</string>
+    <string name="emoji_kitchen_mode_offline">Offline</string>
+    <string name="emoji_kitchen_mode_online">Online (Google)</string>
+    <string name="emoji_kitchen_mode_off">Off</string>
+    <string name="emoji_kitchen_auto_source">Google · xsalazar</string>
+    <string name="emoji_kitchen_offline_fallback">Online unavailable · offline preview</string>
+    <string name="emoji_kitchen_auto_summary">Automatically suggest stickers while typing emojis. Online mode requests only the emoji pair from Google.</string>
 </resources>

@@ -1532,6 +1532,9 @@ public class LatinIME extends InputMethodService implements
         mKeyboardSwitcher.onTranslationInputChanged();
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
                 composingSpanStart, composingSpanEnd);
+        if (mKeyboardSwitcher.isShowingEmojiPalettes() && mKeyboardSwitcher.getEmojiPalettesView() != null) {
+            mKeyboardSwitcher.getEmojiPalettesView().onEmojiKitchenSelectionChanged(newSelStart == newSelEnd);
+        }
         if (DebugFlags.DEBUG_ENABLED) {
             Log.i(TAG, "onUpdateSelection: oss=" + oldSelStart + ", ose=" + oldSelEnd
                     + ", nss=" + newSelStart + ", nse=" + newSelEnd
@@ -1959,6 +1962,9 @@ public class LatinIME extends InputMethodService implements
         updateStateAfterInputTransaction(completeInputTransaction);
         mKeyboardSwitcher.onEvent(event, getCurrentAutoCapsState(), getCurrentRecapitalizeState());
         mKeyboardSwitcher.onTranslationInputChanged();
+        if (mKeyboardSwitcher.isShowingEmojiPalettes() && mKeyboardSwitcher.getEmojiPalettesView() != null) {
+            mKeyboardSwitcher.getEmojiPalettesView().onEmojiKitchenInputChanged();
+        }
     }
 
     public void onTextInput(final String rawText) {
@@ -1971,6 +1977,9 @@ public class LatinIME extends InputMethodService implements
                 mKeyboardSwitcher.getCurrentKeyboardScript());
         mKeyboardSwitcher.onEvent(event, getCurrentAutoCapsState(), getCurrentRecapitalizeState());
         mKeyboardSwitcher.onTranslationInputChanged();
+        if (mKeyboardSwitcher.isShowingEmojiPalettes() && mKeyboardSwitcher.getEmojiPalettesView() != null) {
+            mKeyboardSwitcher.getEmojiPalettesView().onEmojiKitchenInputChanged();
+        }
     }
 
     public void onStartBatchInput() {

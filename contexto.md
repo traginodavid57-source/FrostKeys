@@ -57,7 +57,7 @@ FrostKeys-main/
 │   │   │   ├── src/suggest/                    # Motor de predição e pontuação de dicionários
 │   │   │   └── Android.mk                      # Build script NDK
 │   │   ├── assets/
-│   │   │   ├── emojikitchen/                   # emojikitchen_data.bin.gz (combinações offline)
+│   │   │   ├── emojikitchen/                   # emojikitchen_data.pack (combinações offline)
 │   │   │   ├── layouts/                        # Layouts de teclado (QWERTY, numérico, símbolos)
 │   │   │   └── dicts/                          # Dicionários binários padrão
 │   │   └── res/                                # Recursos Android (layouts XML, drawables, strings)
@@ -72,7 +72,7 @@ FrostKeys-main/
 ## 4. Recursos Críticos e Particularidades de Implementação
 
 ### 4.1. Emoji Kitchen & Envio de Figurinhas
-- **Base de Dados**: O arquivo `app/src/main/assets/emojikitchen/emojikitchen_data.bin.gz` contém o mapeamento de pares de emojis para URLs do Google Emoji Kitchen.
+- **Base de Dados**: O arquivo `app/src/main/assets/emojikitchen/emojikitchen_data.pack` contém o mapeamento de pares de emojis para URLs do Google Emoji Kitchen.
 - **Formato para WhatsApp**: O WhatsApp exige figurinhas em formato **WebP**, sem animação (ou animadas estritas), com dimensões exatas de **512x512** pixels e tamanho controlado.
 - **Compartilhamento Rico**: As figurinhas são entregues via `InputContentInfoCompat` com `FileProvider` / `StickerContentProvider` configurado com a autoridade `com.orion.frostkeys.stickercontentprovider` (ou sufixo `.debug`).
 

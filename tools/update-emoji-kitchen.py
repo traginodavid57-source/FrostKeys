@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 BASE = "https://www.gstatic.com/android/keyboard/emojikitchen/"
-OUTPUT = Path(__file__).resolve().parents[1] / "app/src/main/assets/emojikitchen/emojikitchen_data.bin.gz"
+OUTPUT = Path(__file__).resolve().parents[1] / "app/src/main/assets/emojikitchen/emojikitchen_data.pack"
 
 
 def u(codepoint):

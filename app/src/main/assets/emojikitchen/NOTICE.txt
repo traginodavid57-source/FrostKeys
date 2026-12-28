@@ -7,7 +7,7 @@ Catalog generator: tools/update-emoji-kitchen.py
 The bundled binary stores only emoji Unicode codepoints, pair availability,
 release dates, and URL orientation, not artwork or upstream application code.
 Images are Google Emoji Kitchen artwork, fetched on demand from Google's public
-image CDN only after the user selects the online mode and a pair. They are not
+image CDN only when a user enables online suggestions and enters a supported emoji pair. They are not
 bundled or represented as GPL-licensed assets. The upstream repositories do
 not establish an open license for these combined images.
 The separate offline mixer uses Noto Emoji images with the notices under
