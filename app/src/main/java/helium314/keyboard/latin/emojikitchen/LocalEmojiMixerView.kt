@@ -30,9 +30,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
 /** Automatic sticker suggestions above the existing emoji grid. Emoji keys always type normally. */
@@ -156,7 +160,7 @@ class LocalEmojiMixerView(context: Context, private val ime: LatinIME) : LinearL
 
     private fun changeMode(value: String) {
         if (!permitted() || mode == value) return
-        // Choosing Online explicitly enables future requests for the selected emoji pair only.
+        // Choosing Online explicitly enables requests for catalog images related to the typed emojis.
         context.prefs().edit().putString(Settings.PREF_EMOJI_KITCHEN_MODE, value).apply()
         mode = value
         clearSuggestions()
@@ -171,6 +175,7 @@ class LocalEmojiMixerView(context: Context, private val ime: LatinIME) : LinearL
         current = null
         sending = false
         previews.removeAllViews()
+        previewScroll.scrollTo(0, 0)
         previewScroll.visibility = GONE
     }
 
@@ -247,44 +252,74 @@ class LocalEmojiMixerView(context: Context, private val ime: LatinIME) : LinearL
         previewScroll.visibility = VISIBLE
         renderJob = scope.launch {
             try {
-                val result = withContext(Dispatchers.IO) {
-                    val left = snapshot.suffix.first
-                    val right = snapshot.suffix.second
-                    if (snapshot.mode == "online") {
-                        val combo = EmojiKitchenHelper.getCombination(context, left, right)
-                        val bitmap = combo?.let { EmojiKitchenImageCache.load(context, it) }
-                        if (bitmap != null) return@withContext listOf(Preview(bitmap, true))
+                val left = snapshot.suffix.first
+                val right = snapshot.suffix.second
+                if (snapshot.mode == "online") {
+                    val choices = withContext(Dispatchers.IO) { onlineEmojiSuggestions(context, left, right) }
+                    if (token != generation || !matches(snapshot)) return@launch
+                    // Reserve positions so faster downloads never reorder the exact match.
+                    previews.removeAllViews()
+                    val slots = choices.map { addPreviewSlot() }
+                    val loading = note(context.getString(R.string.emoji_kitchen_loading))
+                    previews.addView(loading)
+                    var loaded = 0
+                    val permits = Semaphore(3)
+                    coroutineScope {
+                        choices.forEachIndexed { index, combo ->
+                            launch {
+                                val bitmap = permits.withPermit {
+                                    try {
+                                        withTimeoutOrNull(8000L) { EmojiKitchenImageCache.load(context, combo) }
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (_: Exception) {
+                                        null
+                                    }
+                                }
+                                if (bitmap != null && token == generation && matches(snapshot)) {
+                                    showPreview(slots[index], Preview(bitmap, true), snapshot, token, index)
+                                    loaded++
+                                } else {
+                                    bitmap?.recycle()
+                                }
+                            }
+                        }
                     }
-                    if (LocalEmojiMixer.supported(left) == null || LocalEmojiMixer.supported(right) == null) {
-                        emptyList()
-                    } else {
-                        (0 until LocalEmojiMixer.VARIANTS).map { Preview(LocalEmojiMixer.render(context, left, right, it), false) }
+                    if (token != generation || !matches(snapshot)) return@launch
+                    previews.removeView(loading)
+                    if (loaded > 0) {
+                        previews.addView(note(context.getString(R.string.emoji_kitchen_auto_source)))
+                        if (loaded < choices.size) {
+                            previews.addView(button(context.getString(R.string.emoji_kitchen_retry)) { refreshNow(force = true) })
+                        }
+                        return@launch
                     }
                 }
+
+                val choices = offlineEmojiSuggestions(left, right)
                 if (token != generation || !matches(snapshot)) return@launch
                 previews.removeAllViews()
-                if (result.isEmpty()) {
+                if (choices.isEmpty()) {
                     previews.addView(note(context.getString(R.string.emoji_kitchen_pair_unavailable)))
                     if (snapshot.mode == "online") {
                         previews.addView(button(context.getString(R.string.emoji_kitchen_retry)) { refreshNow(force = true) })
                     }
                     return@launch
                 }
-                if (snapshot.mode == "online" && result.none { it.online }) {
+                if (snapshot.mode == "online") {
                     previews.addView(note(context.getString(R.string.emoji_kitchen_offline_fallback)))
                     previews.addView(button(context.getString(R.string.emoji_kitchen_retry)) { refreshNow(force = true) })
                 }
-                for ((index, preview) in result.withIndex()) {
-                    previews.addView(ImageView(context).apply {
-                        setImageBitmap(preview.bitmap)
-                        scaleType = ImageView.ScaleType.FIT_CENTER
-                        contentDescription = context.getString(R.string.local_emoji_mix_send, index + 1)
-                        isClickable = true
-                        isFocusable = true
-                        setOnClickListener { send(preview, snapshot, token) }
-                    }, LayoutParams(54.dpToPx(resources), 54.dpToPx(resources)).apply { marginEnd = 5.dpToPx(resources) })
+                choices.forEachIndexed { index, choice ->
+                    val bitmap = withContext(Dispatchers.IO) {
+                        LocalEmojiMixer.render(context, choice.left, choice.right, choice.variant)
+                    }
+                    if (token != generation || !matches(snapshot)) {
+                        bitmap.recycle()
+                        return@launch
+                    }
+                    showPreview(addPreviewSlot(), Preview(bitmap, false), snapshot, token, index)
                 }
-                if (result.any { it.online }) previews.addView(note(context.getString(R.string.emoji_kitchen_auto_source)))
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -293,6 +328,25 @@ class LocalEmojiMixerView(context: Context, private val ime: LatinIME) : LinearL
                     previews.addView(button(context.getString(R.string.emoji_kitchen_retry)) { refreshNow(force = true) })
                 }
             }
+        }
+    }
+
+    private fun addPreviewSlot(): ImageView = ImageView(context).apply {
+        visibility = GONE
+        scaleType = ImageView.ScaleType.FIT_CENTER
+        previews.addView(this, LayoutParams(54.dpToPx(resources), 54.dpToPx(resources)).apply {
+            marginEnd = 5.dpToPx(resources)
+        })
+    }
+
+    private fun showPreview(slot: ImageView, preview: Preview, snapshot: Snapshot, token: Int, index: Int) {
+        slot.apply {
+            setImageBitmap(preview.bitmap)
+            contentDescription = context.getString(R.string.local_emoji_mix_send, index + 1)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { send(preview, snapshot, token) }
+            visibility = VISIBLE
         }
     }
 
