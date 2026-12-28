@@ -234,9 +234,11 @@ internal object TranslationModels {
 
         fun label(locale: Locale) = "${languageName(source, locale)} → ${languageName(target, locale)}"
 
+        fun isInstalledOnDisk(): Boolean = files.all { File(directory, it.localName).length() == it.size }
+
         private fun inspect(): PackageStatus {
             val bytes = directory.listFiles()?.sumOf { it.length() } ?: 0L
-            val installed = files.all { File(directory, it.localName).length() == it.size }
+            val installed = isInstalledOnDisk()
             return PackageStatus(installed, bytes, failed = bytes > 0 && !installed)
         }
 

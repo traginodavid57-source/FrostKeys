@@ -677,15 +677,15 @@
 
     <string name="backup_created_success">Personalização do FrostKeys (.fsk) salva com sucesso!</string>
     <string name="backup_cat_theme_title">Tema, Vidro Fosco e Visual</string>
-    <string name="backup_cat_theme_desc">Cores, efeitos Frosted Glass, cantos arredondados, estilos e cores personalizadas</string>
+    <string name="backup_cat_theme_desc">Cores, Frosted Glass, fontes personalizadas e imagens de fundo</string>
     <string name="backup_cat_toolbar_title">Barra de Ferramentas e Atalhos</string>
     <string name="backup_cat_toolbar_desc">Ordem das teclas da barra, teclas personalizadas, menus de acesso e pop-ups</string>
     <string name="backup_cat_layout_title">Layout e Teclado Flutuante</string>
-    <string name="backup_cat_layout_desc">Escala e posição do modo flutuante, modo de uma mão, teclado dividido e alturas</string>
+    <string name="backup_cat_layout_desc">Idiomas, layouts personalizados, modo flutuante, teclado dividido e tamanho do teclado</string>
     <string name="backup_cat_typing_title">Digitação, Gestos e Preferências</string>
     <string name="backup_cat_typing_desc">Vibração tátil, sons, digitação por gestos, autocorreção e área de transferência</string>
-    <string name="backup_cat_dictionaries_title">Dicionários do Usuário e Layouts</string>
-    <string name="backup_cat_dictionaries_desc">Banco de palavras aprendidas, dicionário pessoal e ficheiros de layouts</string>
+    <string name="backup_cat_dictionaries_title">Dicionários pessoais</string>
+    <string name="backup_cat_dictionaries_desc">Palavras pessoais, abreviações, dicionários importados e listas de bloqueio de palavras</string>
     <string name="tab_export_customization">Exportar e Compartilhar (.fsk)</string>
     <string name="tab_restore_customization">Restaurar (.fsk / .zip)</string>
     <string name="export_categories_prompt">Selecione quais categorias de personalização deseja incluir no arquivo .fsk:</string>

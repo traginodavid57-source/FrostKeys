@@ -18,6 +18,8 @@ import helium314.keyboard.settings.SearchScreen
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.latin.utils.getActivity
 import helium314.keyboard.settings.dialogs.ConfirmationDialog
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 @Composable
 fun TranslationPackagesScreen(onClickBack: () -> Unit) {
@@ -26,7 +28,12 @@ fun TranslationPackagesScreen(onClickBack: () -> Unit) {
     val requested = remember {
         (context.getActivity() as? SettingsActivity)?.intent?.getStringArrayExtra("translation_pairs").orEmpty()
     }
+    val fromBackup = remember {
+        (context.getActivity() as? SettingsActivity)?.intent?.getBooleanExtra("translation_backup", false) == true
+    }
     val packages = remember { TranslationModels.allPackages(context) }
+    val scope = rememberCoroutineScope()
+    var downloadingBackup by remember { mutableStateOf(false) }
     val states = packages.associateWith { it.status.collectAsState().value }
     val total = states.values.sumOf { it.bytes }
     val allowed = TranslationModels.networkAllowed(context)
@@ -54,6 +61,34 @@ fun TranslationPackagesScreen(onClickBack: () -> Unit) {
                         style = MaterialTheme.typography.titleMedium,
                     )
                     if (!allowed) Text(stringResource(R.string.translation_network), color = MaterialTheme.colorScheme.error)
+                    if (fromBackup && requested.isNotEmpty()) {
+                        Text(stringResource(R.string.backup_requested_models))
+                        val missing = packages.filter { it.id in requested && !states.getValue(it).installed }
+                        if (missing.isNotEmpty()) {
+                            FilledTonalButton(
+                                enabled = allowed && !downloadingBackup,
+                                onClick = {
+                                    downloadingBackup = true
+                                    scope.launch {
+                                        try {
+                                            for (model in missing) {
+                                                // Wait for initial inspection or an existing download.
+                                                model.status.first { !it.busy }
+                                                if (!TranslationModels.networkAllowed(context)) break
+                                                if (!model.status.value.installed) {
+                                                    model.download()
+                                                    model.status.first { !it.busy }
+                                                    if (!model.status.value.installed) break
+                                                }
+                                            }
+                                        } finally {
+                                            downloadingBackup = false
+                                        }
+                                    }
+                                }
+                            ) { Text(stringResource(R.string.backup_download_missing_models)) }
+                        }
+                    }
                 }
             } else {
                 val state = states.getValue(model)

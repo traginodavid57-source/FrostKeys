@@ -35,6 +35,10 @@ import helium314.keyboard.latin.backup.FrostKeysBackupManager
 import helium314.keyboard.latin.utils.ExecutorUtils
 import helium314.keyboard.latin.utils.getActivity
 import helium314.keyboard.settings.filePicker
+import helium314.keyboard.settings.SettingsActivity
+import helium314.keyboard.settings.SettingsDestination
+import helium314.keyboard.latin.translation.TranslationModels
+import androidx.compose.ui.platform.LocalConfiguration
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -44,10 +48,10 @@ fun FrostKeysBackupDialog(
     val context = LocalContext.current
     var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Export, 1 = Restore
 
-    // Export state - initialized immediately with all categories checked
+    // Personal dictionaries can contain private words; opt in explicitly.
     val selectedExportCategories = remember {
         mutableStateMapOf<BackupCategory, Boolean>().apply {
-            BackupCategory.entries.forEach { put(it, true) }
+            BackupCategory.entries.forEach { put(it, it != BackupCategory.DICTIONARIES_DATA) }
         }
     }
 
@@ -56,15 +60,17 @@ fun FrostKeysBackupDialog(
     var inspectionResult by remember { mutableStateOf<BackupInspectionResult?>(null) }
     val selectedRestoreCategories = remember { mutableStateMapOf<BackupCategory, Boolean>() }
     var isProcessing by remember { mutableStateOf(false) }
+    var openModelDownloads by remember { mutableStateOf(false) }
+    val locale = LocalConfiguration.current.locales[0]
 
     val fileSaveLauncher = filePicker { uri ->
+        val activeCats = selectedExportCategories.filter { it.value }.keys.toSet()
         isProcessing = true
         ExecutorUtils.getBackgroundExecutor(ExecutorUtils.KEYBOARD).execute {
             try {
-                context.contentResolver.openOutputStream(uri)?.use { os ->
-                    val activeCats = selectedExportCategories.filter { it.value }.keys.toSet()
-                    FrostKeysBackupManager.exportBackup(context, os, activeCats)
-                }
+                val output = context.contentResolver.openOutputStream(uri)
+                    ?: error(context.getString(R.string.backup_cannot_open))
+                output.use { os -> FrostKeysBackupManager.exportBackup(context, os, activeCats) }
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
                     Toast.makeText(context, context.getString(R.string.backup_created_success), Toast.LENGTH_LONG).show()
                     isProcessing = false
@@ -86,16 +92,18 @@ fun FrostKeysBackupDialog(
             val result = FrostKeysBackupManager.inspectBackup(context, uri)
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 inspectionResult = result
+                openModelDownloads = false
                 selectedRestoreCategories.clear()
-                result.availableCategories.forEach { selectedRestoreCategories[it] = true }
+                result.availableCategories.forEach { selectedRestoreCategories[it] = it != BackupCategory.DICTIONARIES_DATA }
                 isProcessing = false
             }
         }
     }
 
     Dialog(
-        onDismissRequest = onDismissRequest,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        onDismissRequest = { if (!isProcessing) onDismissRequest() },
+        properties = DialogProperties(usePlatformDefaultWidth = false,
+            dismissOnBackPress = !isProcessing, dismissOnClickOutside = !isProcessing)
     ) {
         Card(
             modifier = Modifier
@@ -126,6 +134,7 @@ fun FrostKeysBackupDialog(
                     )
                     IconButton(
                         onClick = onDismissRequest,
+                        enabled = !isProcessing,
                         modifier = Modifier.size(36.dp)
                     ) {
                         Icon(
@@ -148,6 +157,7 @@ fun FrostKeysBackupDialog(
                     Tab(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
+                        enabled = !isProcessing,
                         text = {
                             Text(
                                 stringResource(R.string.tab_export_customization),
@@ -160,6 +170,7 @@ fun FrostKeysBackupDialog(
                     Tab(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
+                        enabled = !isProcessing,
                         text = {
                             Text(
                                 stringResource(R.string.tab_restore_customization),
@@ -179,7 +190,9 @@ fun FrostKeysBackupDialog(
                         .weight(1f)
                         .fillMaxWidth()
                 ) {
-                    if (selectedTab == 0) {
+                    if (isProcessing) {
+                        CircularProgressIndicator(Modifier.align(Alignment.Center))
+                    } else if (selectedTab == 0) {
                         // EXPORT TAB
                         Column(
                             modifier = Modifier
@@ -193,6 +206,10 @@ fun FrostKeysBackupDialog(
                             )
 
                             Spacer(modifier = Modifier.height(8.dp))
+
+                            Text(stringResource(R.string.backup_privacy_notice),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                             // Quick Select All / None
                             Row(
@@ -285,6 +302,10 @@ fun FrostKeysBackupDialog(
                                                 fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                                             )
+                                            if (result.appVersion.isNotEmpty()) {
+                                                Text(stringResource(R.string.backup_app_version, result.appVersion),
+                                                    style = MaterialTheme.typography.bodySmall)
+                                            }
                                             if (result.createdAt.isNotEmpty()) {
                                                 Spacer(modifier = Modifier.height(4.dp))
                                                 Text(
@@ -339,6 +360,27 @@ fun FrostKeysBackupDialog(
                                         )
                                     }
 
+                                    Text(stringResource(R.string.backup_restore_merge_notice),
+                                        style = MaterialTheme.typography.bodySmall)
+                                    if (result.modelIds.isNotEmpty() &&
+                                        selectedRestoreCategories[BackupCategory.TRANSLATION] == true) {
+                                        val models = remember(result.modelIds) {
+                                            TranslationModels.allPackages(context).associateBy { it.id }
+                                        }
+                                        Text(stringResource(R.string.backup_models_count, result.modelIds.size),
+                                            style = MaterialTheme.typography.titleSmall)
+                                        result.modelIds.forEach { id ->
+                                            val model = models[id]
+                                            Text(model?.let { it.label(locale) + " · " + it.engineName }
+                                                ?: stringResource(R.string.backup_model_unavailable, id),
+                                                style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Checkbox(checked = openModelDownloads,
+                                                onCheckedChange = { openModelDownloads = it })
+                                            Text(stringResource(R.string.backup_open_model_downloads))
+                                        }
+                                    }
                                     Spacer(modifier = Modifier.height(12.dp))
 
                                     OutlinedButton(
@@ -386,7 +428,9 @@ fun FrostKeysBackupDialog(
                 }
 
                 // Bottom Action Buttons
-                if (selectedTab == 0) {
+                if (isProcessing) {
+                    // Prevent changing selections or launching another operation while working.
+                } else if (selectedTab == 0) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -402,9 +446,15 @@ fun FrostKeysBackupDialog(
                                     Toast.makeText(context, context.getString(R.string.backup_select_at_least_one), Toast.LENGTH_SHORT).show()
                                     return@FilledTonalButton
                                 }
-                                val shareIntent = FrostKeysBackupManager.createShareIntent(context, activeCats)
-                                if (shareIntent != null) {
-                                    context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.share_backup_title)))
+                                isProcessing = true
+                                ExecutorUtils.getBackgroundExecutor(ExecutorUtils.KEYBOARD).execute {
+                                    val shareIntent = FrostKeysBackupManager.createShareIntent(context, activeCats)
+                                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                        isProcessing = false
+                                        if (shareIntent != null) {
+                                            context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.share_backup_title)))
+                                        } else Toast.makeText(context, context.getString(R.string.backup_share_failed), Toast.LENGTH_LONG).show()
+                                    }
                                 }
                             },
                             modifier = Modifier.weight(1f),
@@ -463,14 +513,25 @@ fun FrostKeysBackupDialog(
                                     Toast.makeText(context, context.getString(R.string.backup_select_at_least_one), Toast.LENGTH_SHORT).show()
                                     return@Button
                                 }
+                                val uri = selectedFileUri ?: return@Button
+                                val modelsToOpen = if (openModelDownloads && BackupCategory.TRANSLATION in activeCats)
+                                    inspectionResult?.modelIds.orEmpty() else emptyList()
                                 isProcessing = true
                                 ExecutorUtils.getBackgroundExecutor(ExecutorUtils.KEYBOARD).execute {
                                     try {
-                                        FrostKeysBackupManager.restoreBackup(context, selectedFileUri!!, activeCats)
+                                        FrostKeysBackupManager.restoreBackup(context, uri, activeCats)
                                         android.os.Handler(android.os.Looper.getMainLooper()).post {
                                             Toast.makeText(context, context.getString(R.string.backup_restored), Toast.LENGTH_LONG).show()
                                             isProcessing = false
                                             onDismissRequest()
+                                            if (modelsToOpen.isNotEmpty()) {
+                                                val destination = SettingsDestination.TranslationPackages
+                                                context.startActivity(Intent(context, SettingsActivity::class.java)
+                                                    .putExtra(destination, destination)
+                                                    .putExtra("translation_pairs", modelsToOpen.toTypedArray())
+                                                    .putExtra("translation_backup", true)
+                                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                            }
                                         }
                                     } catch (t: Throwable) {
                                         android.os.Handler(android.os.Looper.getMainLooper()).post {

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="backup_cat_translation_title">Offline translation</string>
+    <string name="backup_cat_translation_desc">Source and target languages, engine and list of installed models (without model files)</string>
+    <string name="backup_privacy_notice">API keys, clipboard contents, learned typing history and gesture data are excluded. Personal dictionaries are optional.</string>
+    <string name="backup_restore_merge_notice">Selected settings and files will be merged or replaced. Other data and existing API keys are kept.</string>
+    <string name="backup_app_version">App version: %1$s</string>
+    <string name="backup_models_count">Translation models in backup: %1$d</string>
+    <string name="backup_model_unavailable">Unavailable model: %1$s</string>
+    <string name="backup_open_model_downloads">Open translation packages after restoring to download missing models</string>
+    <string name="backup_personal_dictionary_unavailable">The personal dictionary could not be accessed.</string>
+    <string name="backup_share_failed">Could not create the backup to share.</string>
+    <string name="backup_download_missing_models">Download missing backup models</string>
+    <string name="backup_requested_models">Requested packages from the backup appear first.</string>
+</resources>
