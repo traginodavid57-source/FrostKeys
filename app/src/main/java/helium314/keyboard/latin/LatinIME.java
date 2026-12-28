@@ -1978,6 +1978,11 @@ public class LatinIME extends InputMethodService implements
         }
     }
 
+    /** Finalize normal app composing before the translation source takes over typing. */
+    public void finishInputForTranslation() {
+        mInputLogic.finishInput();
+    }
+
     public void onTextInput(final String rawText) {
         // TODO: have the keyboard pass the correct key code when we need it.
         final Event event = Event.createSoftwareTextEvent(rawText, KeyCode.MULTIPLE_CODE_POINTS, null);

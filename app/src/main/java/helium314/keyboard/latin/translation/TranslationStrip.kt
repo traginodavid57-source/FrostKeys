@@ -1,54 +1,55 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.translation
 
+import android.app.Dialog
 import android.content.Intent
-import android.graphics.RenderEffect
-import android.graphics.Shader
-import android.os.Build
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.window.PopupPositionProvider
-import helium314.keyboard.latin.FrostedGlassHelper
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.Window
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
 import com.optimaize.langdetect.LanguageDetector
 import com.optimaize.langdetect.LanguageDetectorBuilder
 import com.optimaize.langdetect.ngram.NgramExtractors
 import com.optimaize.langdetect.profiles.LanguageProfileReader
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.editableText
-import androidx.compose.ui.semantics.textSelectionRange
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.PopupProperties
+import kotlinx.coroutines.awaitCancellation
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.R
@@ -86,6 +87,23 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
     private var rendered = ""
     private var expectedEditor: Triple<String, Int, Int>? = null
     private var publishing = false
+    private var sourceFocused by mutableStateOf(true)
+    private var choiceDialog: Dialog? = null
+
+    fun isSourceFocused(): Boolean = active && sourceFocused
+
+    // Leaving the source field finalizes any already-published output without
+    // letting a delayed translation overwrite a new app selection.
+    private fun focusApp() {
+        sourceFocused = false
+        resetDraft()
+    }
+
+    private fun focusSource() {
+        if (!active || sourceFocused) return
+        sourceFocused = true
+        startWithSelection()
+    }
 
     private fun editorSnapshot(): Triple<String, Int, Int>? {
         if (!active || connection == null || ime.currentInputConnection !== connection ||
@@ -96,32 +114,45 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
     }
 
     private fun prepareEditor(): Boolean {
-        val snapshot = editorSnapshot() ?: return false
+        val snapshot = editorSnapshot() ?: run { focusApp(); return false }
         if (expectedEditor == snapshot) return true
-        // An external edit or cursor movement ends the old draft. Never replace unrelated text.
-        resetDraft()
+        if (expectedEditor != null) {
+            // An external edit/cursor move belongs to the app, not the source field.
+            focusApp()
+            return false
+        }
+        ime.finishInputForTranslation()
         connection?.finishComposingText()
         expectedEditor = editorSnapshot()
+        if (expectedEditor == null) focusApp()
         return expectedEditor != null
     }
 
     fun acceptText(text: String): Boolean {
-        if (!active || !canTranslate(ime.currentInputEditorInfo, Settings.getValues().mIncognitoModeEnabled)) return false
-        if (prepareEditor()) draft = draft.insert(text)
+        if (!isSourceFocused() || !canTranslate(ime.currentInputEditorInfo, Settings.getValues().mIncognitoModeEnabled)) return false
+        if (!prepareEditor()) return false
+        draft = draft.insert(text)
         return true
     }
 
     fun acceptCode(code: Int): Boolean {
-        if (!active || !canTranslate(ime.currentInputEditorInfo, Settings.getValues().mIncognitoModeEnabled)) return false
+        if (!isSourceFocused() || !canTranslate(ime.currentInputEditorInfo, Settings.getValues().mIncognitoModeEnabled)) return false
         when (code) {
-            KeyCode.DELETE -> {
-                if (prepareEditor()) draft = draft.deleteBackward()
+            KeyCode.DELETE, KeyCode.ARROW_LEFT, KeyCode.ARROW_RIGHT, KeyCode.ARROW_UP, KeyCode.ARROW_DOWN,
+            KeyCode.CLIPBOARD_SELECT_ALL, KeyCode.MOVE_START_OF_LINE, KeyCode.MOVE_END_OF_LINE -> {
+                if (!prepareEditor()) return false
+                draft = when (code) {
+                    KeyCode.DELETE -> draft.deleteBackward()
+                    KeyCode.CLIPBOARD_SELECT_ALL -> draft.select(0, draft.text.length)
+                    KeyCode.ARROW_UP -> draft.moveLine(-1)
+                    KeyCode.ARROW_DOWN -> draft.moveLine(1)
+                    KeyCode.MOVE_START_OF_LINE -> draft.moveLineEdge(false)
+                    KeyCode.MOVE_END_OF_LINE -> draft.moveLineEdge(true)
+                    else -> draft.moveByCodePoint(if (code == KeyCode.ARROW_LEFT) -1 else 1)
+                }
                 return true
             }
-            KeyCode.ARROW_LEFT, KeyCode.ARROW_RIGHT -> {
-                if (prepareEditor()) draft = draft.moveByCodePoint(if (code == KeyCode.ARROW_LEFT) -1 else 1)
-                return true
-            }
+            10, KeyCode.SHIFT_ENTER -> return acceptText("\n")
         }
         if (code in 32..0x10ffff && Character.isValidCodePoint(code) && code !in 0xd800..0xdfff)
             return acceptText(String(Character.toChars(code)))
@@ -138,20 +169,21 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
 
     // If the user opens translation with text selected, translate just that selection.
     private fun startWithSelection() {
-        val snapshot = editorSnapshot() ?: return
+        ime.finishInputForTranslation()
+        connection?.finishComposingText()
+        val snapshot = editorSnapshot() ?: run { focusApp(); return }
+        expectedEditor = snapshot
         if (snapshot.second == snapshot.third) return
         val text = connection?.getSelectedText(0)?.toString() ?: return
         if (text.isEmpty() || text.length > TRANSLATION_DRAFT_LIMIT) return
-        connection?.finishComposingText()
-        val finished = editorSnapshot() ?: return
-        if (finished != snapshot) return
-        expectedEditor = finished
+        if (editorSnapshot() != snapshot) { focusApp(); return }
         draft = TranslationDraft(text)
     }
 
     private fun publish(text: String): Boolean {
+        if (!isSourceFocused()) return false
         val expected = expectedEditor ?: return false
-        if (editorSnapshot() != expected) { resetDraft(); return false }
+        if (editorSnapshot() != expected) { focusApp(); return false }
         val ic = connection ?: return false
         publishing = true
         ic.beginBatchEdit()
@@ -223,11 +255,13 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
     fun changed() {
         // The editor sends selection callbacks for our own commits too. Keep the draft
         // when its snapshot still matches, but abandon it if the user changes the app text.
-        if (!publishing && expectedEditor != null && editorSnapshot() != expectedEditor) resetDraft()
+        if (!publishing && sourceFocused && expectedEditor != null && editorSnapshot() != expectedEditor) focusApp()
     }
 
     fun dispose() {
         active = false
+        choiceDialog?.dismiss()
+        choiceDialog = null
         resetDraft()
         view.disposeComposition()
         OfflineTranslator.release()
@@ -264,7 +298,8 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
         var message by remember { mutableIntStateOf(R.string.translation_prompt) }
 
         val ready = states.all { it.installed }
-        LaunchedEffect(source, target, preference, ready, draft.text, installedIds) {
+        LaunchedEffect(source, target, preference, ready, draft.text, installedIds, sourceFocused) {
+            if (!sourceFocused) return@LaunchedEffect
             preview = ""
             message = R.string.translation_prompt
             delay(400)
@@ -289,7 +324,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                 val translated = OfflineTranslator.translate(normalizeTranslationInput(text, from), path)
                 if (translated.isBlank()) {
                     message = R.string.translation_error
-                } else if (draft.text == text && publish(translated)) {
+                } else if (sourceFocused && draft.text == text && publish(translated)) {
                     preview = translated
                 }
             } catch (cancelled: CancellationException) {
@@ -370,91 +405,64 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
         }
     }
 
+    @OptIn(ExperimentalComposeUiApi::class)
     @Composable
     private fun DraftField() {
         val color = MaterialTheme.colorScheme.onSurface
+        val accent = MaterialTheme.colorScheme.primary
         val hint = stringResource(R.string.translation_input_hint)
-        var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-        val scroll = rememberScrollState()
-        val caret = draft.cursor
-        val text = draft.text
-        // Keep the insertion point in view when the text wraps or the user edits an earlier line.
-        LaunchedEffect(layout, caret, scroll.maxValue) {
-            val result = layout ?: return@LaunchedEffect
-            if (result.layoutInput.text.text != text) return@LaunchedEffect
-            val rect = result.getCursorRect(caret.coerceIn(0, text.length))
-            val viewport = (result.size.height - scroll.maxValue).coerceAtLeast(1)
-            val destination = when {
-                rect.top < scroll.value -> rect.top.toInt()
-                rect.bottom > scroll.value + viewport -> (rect.bottom - viewport).toInt() + 1
-                else -> scroll.value
-            }
-            scroll.scrollTo(destination.coerceIn(0, scroll.maxValue))
+        val requester = remember { FocusRequester() }
+        val focusManager = LocalFocusManager.current
+        LaunchedEffect(sourceFocused) {
+            if (sourceFocused) requester.requestFocus()
+            else focusManager.clearFocus(force = true)
         }
-        Box(
-            Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                .border(1.dp, color.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
-                .padding(horizontal = 12.dp, vertical = 8.dp)
-                .heightIn(min = 28.dp, max = 76.dp)
-                .verticalScroll(scroll)
-        ) {
-            // The IME owns this editable buffer; it must not open another input connection.
-            // Drawing the caret ourselves also keeps trailing spaces visible.
-            Text(
-                text = text,
-                color = color,
-                style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
-                onTextLayout = { layout = it },
-                modifier = Modifier.fillMaxWidth()
-                    .semantics {
-                        contentDescription = hint
-                        editableText = AnnotatedString(text)
-                        textSelectionRange = TextRange(caret)
-                    }
-                    .pointerInput(text) {
-                        detectTapGestures { position ->
-                            val result = layout ?: return@detectTapGestures
-                            if (result.layoutInput.text.text == draft.text)
-                                draft = draft.moveTo(result.getOffsetForPosition(position))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // A real editable text field with selection handles, but no nested IME session.
+            InterceptPlatformTextInput(interceptor = { _, _ -> awaitCancellation() }) {
+                BasicTextField(
+                    value = TextFieldValue(draft.text, TextRange(draft.selectionStart, draft.cursor)),
+                    onValueChange = { value ->
+                        if (sourceFocused && value.text.length <= TRANSLATION_DRAFT_LIMIT && prepareEditor())
+                            draft = TranslationDraft(value.text).select(value.selection.start, value.selection.end)
+                    },
+                    modifier = Modifier.weight(1f).padding(vertical = 4.dp)
+                        .focusRequester(requester)
+                        .onFocusChanged { if (it.isFocused && !sourceFocused) focusSource() }
+                        .border(1.dp, if (sourceFocused) accent else color.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                        .semantics { contentDescription = hint },
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = color),
+                    cursorBrush = SolidColor(if (sourceFocused) accent else Color.Transparent),
+                    minLines = 1,
+                    maxLines = 3,
+                    decorationBox = { inner ->
+                        Box(Modifier.padding(horizontal = 10.dp, vertical = 9.dp)) {
+                            if (draft.text.isEmpty())
+                                Text(hint, color = color.copy(alpha = 0.65f), style = MaterialTheme.typography.bodyLarge)
+                            inner()
                         }
                     }
-                    .drawWithContent {
-                        drawContent()
-                        val result = layout ?: return@drawWithContent
-                        if (result.layoutInput.text.text == text) {
-                            val rect = result.getCursorRect(caret.coerceIn(0, text.length))
-                            val x = rect.left.coerceIn(1.dp.toPx(), (size.width - 1.dp.toPx()).coerceAtLeast(1.dp.toPx()))
-                            drawLine(color, Offset(x, rect.top + 2.dp.toPx()),
-                                Offset(x, rect.bottom - 2.dp.toPx()), strokeWidth = 2.dp.toPx())
-                        }
-                    }
-            )
-            if (text.isEmpty()) {
-                Text(hint, modifier = Modifier.padding(start = 7.dp),
-                    color = color.copy(alpha = 0.65f), style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp))
+                )
+            }
+            // Android does not report a tap at the app's existing cursor in every editor.
+            // This is an explicit fallback that keeps the translation panel open.
+            if (sourceFocused) {
+                TextButton(onClick = ::focusApp) {
+                    Text(stringResource(R.string.translation_type_in_app), maxLines = 1)
+                }
             }
         }
     }
 
     @Composable
     private fun EngineSelector(preference: EnginePreference, select: (EnginePreference) -> Unit) {
-        var expanded by remember { mutableStateOf(false) }
         val auto = stringResource(R.string.translation_engine_auto)
+        val title = stringResource(R.string.translation_engine)
         fun label(engine: EnginePreference) = if (engine == EnginePreference.AUTO) auto else engine.label
-        Box {
-            TextButton(onClick = { expanded = true }) { Text(label(preference) + " ▾") }
-            val palette = if (Color(colors.get(ColorType.KEY_TEXT)).luminance() > 0.5f)
-                darkColorScheme() else lightColorScheme()
-            MaterialTheme(colorScheme = palette) {
-                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false },
-                    properties = PopupProperties(focusable = false)) {
-                    EnginePreference.entries.forEach { engine ->
-                        DropdownMenuItem(text = { Text((if (preference == engine) "✓  " else "") + label(engine)) },
-                            onClick = { expanded = false; select(engine) })
-                    }
-                }
-            }
-        }
+        TextButton(onClick = {
+            val entries = EnginePreference.entries
+            showChoiceDialog(title, entries.map(::label), entries.indexOf(preference)) { select(entries[it]) }
+        }) { Text(label(preference) + " ▾") }
     }
 
     @Composable
@@ -466,87 +474,117 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
         modifier: Modifier,
         select: (String) -> Unit,
     ) {
-        var expanded by remember { mutableStateOf(false) }
         val label = stringResource(description)
         val auto = stringResource(R.string.translation_auto)
-        Box(modifier) {
-            TextButton(onClick = { expanded = true }, modifier = Modifier.semantics { contentDescription = label }) {
-                Text(if (code == "auto") auto else languageName(code, locale), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (expanded) {
-                val textColor = Color(colors.get(ColorType.KEY_TEXT))
-                val dark = textColor.luminance() > 0.5f
-                val palette = if (dark) darkColorScheme() else lightColorScheme()
-                val frosted = FrostedGlassHelper.isFrostedTheme(ime)
-                DisposableEffect(frosted) {
-                    val blur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                        frosted && view.isHardwareAccelerated
-                    if (blur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        val radius = 8f * view.resources.displayMetrics.density
-                        view.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP))
-                    }
-                    onDispose {
-                        if (blur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) view.setRenderEffect(null)
-                    }
-                }
+        TextButton(
+            onClick = {
                 val recentKey = "translation_recent_" + description
-                val recent = remember { prefs.getString(recentKey, "").orEmpty().split(",") }
-                val ordered = (listOf("auto").filter { it in languages } +
-                    listOf(code) + recent + languages).distinct().filter { it in languages }
-                Popup(popupPositionProvider = remember {
-                    object : PopupPositionProvider {
-                        override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize,
-                            layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
-                            return IntOffset(
-                                ((windowSize.width - popupContentSize.width) / 2).coerceAtLeast(0),
-                                ((windowSize.height - popupContentSize.height) / 2).coerceAtLeast(0)
-                            )
-                        }
-                    }
-                },
-                    onDismissRequest = { expanded = false },
-                    properties = PopupProperties(focusable = false)) {
-                    MaterialTheme(colorScheme = palette) {
-                        Surface(
-                            modifier = Modifier.width(280.dp).heightIn(max = 340.dp),
-                            shape = RoundedCornerShape(24.dp),
-                            color = palette.surface.copy(alpha = if (frosted) 0.94f else 1f),
-                            shadowElevation = 8.dp
-                        ) {
-                            Column(Modifier.padding(12.dp)) {
-                                Text(label, modifier = Modifier.align(Alignment.CenterHorizontally),
-                                    style = MaterialTheme.typography.titleMedium)
-                                Spacer(Modifier.height(8.dp))
-                                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                                    ordered.forEach { language ->
-                                        Surface(
-                                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
-                                                .clickable {
-                                                    prefs.edit().putString(recentKey,
-                                                        (listOf(language) + recent).filter { it in languages }
-                                                            .distinct().take(3).joinToString(",")).apply()
-                                                    expanded = false
-                                                    select(language)
-                                                },
-                                            shape = RoundedCornerShape(24.dp),
-                                            color = if (language == code) palette.secondaryContainer else Color.Transparent
-                                        ) {
-                                            Text(
-                                                (if (language == code) "✓  " else "") +
-                                                    (if (language == "auto") "✦  " + auto else languageName(language, locale)),
-                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                                                color = if (language == code) palette.onSecondaryContainer else palette.onSurface
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                val recent = prefs.getString(recentKey, "").orEmpty().split(",")
+                val pinned = (listOf("auto", code) + recent).distinct().filter { it in languages }
+                val ordered = (pinned + languages).distinct()
+                showChoiceDialog(label, ordered.map { if (it == "auto") auto else languageName(it, locale) },
+                    ordered.indexOf(code), pinned.size) { index ->
+                    val language = ordered[index]
+                    prefs.edit().putString(recentKey, (listOf(language) + recent)
+                        .filter { it in languages && it != "auto" }.distinct().take(3).joinToString(",")).apply()
+                    select(language)
                 }
-            }
+            },
+            modifier = modifier.semantics { contentDescription = label }
+        ) {
+            Text(if (code == "auto") auto else languageName(code, locale), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
+
+    /**
+     * Use the IME window token (like the built-in input method picker). Unlike a Compose Popup
+     * anchored to the keyboard, this attached dialog is centered in the available display.
+     */
+    private fun showChoiceDialog(
+        title: String, labels: List<String>, selected: Int, pinnedCount: Int = 0, select: (Int) -> Unit,
+    ) {
+        val token = view.windowToken ?: return
+        if (!active || labels.isEmpty()) return
+        choiceDialog?.dismiss()
+        val metrics = view.resources.displayMetrics
+        fun dp(value: Int) = (value * metrics.density + 0.5f).toInt()
+        val textColor = Color(colors.get(ColorType.KEY_TEXT)).copy(alpha = 1f)
+        val dark = textColor.luminance() > 0.5f
+        val palette = if (dark) darkColorScheme() else lightColorScheme()
+        val accent = Color(colors.get(ColorType.ACTION_KEY_BACKGROUND)).copy(alpha = 1f)
+        val selectedText = if (accent.luminance() > 0.5f) Color.Black else Color.White
+        fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+        }
+        val dialog = Dialog(helium314.keyboard.latin.utils.getPlatformDialogThemeContext(ime))
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val body = LinearLayout(dialog.context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(palette.surface.toArgb(), 18)
+            setPadding(dp(14), dp(16), dp(14), dp(14))
+        }
+        body.addView(TextView(dialog.context).apply {
+            text = title
+            setTextColor(palette.onSurface.toArgb())
+            textSize = 20f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            setPadding(dp(10), 0, dp(10), dp(12))
+        })
+        val list = LinearLayout(dialog.context).apply { orientation = LinearLayout.VERTICAL }
+        val scroll = ScrollView(dialog.context).apply {
+            isFillViewport = false
+            addView(list, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        labels.forEachIndexed { index, label ->
+            if (index == pinnedCount && pinnedCount > 0) {
+                list.addView(View(dialog.context).apply {
+                    setBackgroundColor(palette.outlineVariant.toArgb())
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply {
+                    setMargins(dp(10), dp(8), dp(10), dp(8))
+                })
+            }
+            val checked = index == selected
+            list.addView(TextView(dialog.context).apply {
+                text = if (checked) "✓   $label" else label
+                setTextColor(if (checked) selectedText.toArgb() else palette.onSurface.toArgb())
+                textSize = 17f
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                minHeight = dp(48)
+                setPadding(dp(16), dp(10), dp(16), dp(10))
+                if (checked) background = rounded(accent.toArgb(), 12)
+                isSelected = checked
+                setOnClickListener {
+                    dialog.dismiss()
+                    if (active) select(index)
+                }
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        body.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            minOf(dp(labels.size * 50 + if (pinnedCount in 1 until labels.size) 17 else 0),
+                (metrics.heightPixels * 0.62f).toInt().coerceAtLeast(dp(96)))))
+        dialog.setContentView(body)
+        dialog.setCanceledOnTouchOutside(true)
+        val window = dialog.window ?: return
+        window.attributes = window.attributes.apply {
+            this.token = token
+            type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG
+            gravity = Gravity.CENTER
+            dimAmount = 0.32f
+        }
+        window.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM or WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+        dialog.setOnDismissListener { if (choiceDialog === dialog) choiceDialog = null }
+        try {
+            dialog.show()
+            window.setLayout(minOf(dp(420), (metrics.widthPixels * 0.86f).toInt()), ViewGroup.LayoutParams.WRAP_CONTENT)
+            choiceDialog = dialog
+        } catch (_: WindowManager.BadTokenException) {
+            // The input window may have disappeared between the tap and showing the dialog.
+        }
+    }
+
 }
 
 internal fun detectTranslationLanguage(detector: LanguageDetector, text: String): String? {

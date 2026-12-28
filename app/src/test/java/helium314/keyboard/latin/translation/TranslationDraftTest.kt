@@ -29,6 +29,29 @@ class TranslationDraftTest {
         assertEquals(draft, draft.moveByCodePoint(1))
     }
 
+    @Test fun selectionCanBeReplacedOrDeletedInEitherDirection() {
+        val draft = TranslationDraft("olá mundo")
+        assertEquals(TranslationDraft("olá David"), draft.select(4, 9).insert("David"))
+        assertEquals(TranslationDraft("olá "), draft.select(9, 4).deleteBackward())
+        assertEquals(TranslationDraft("olá mundo", 4), draft.select(9, 4).moveByCodePoint(-1))
+        assertEquals(TranslationDraft("olá mundo", 9), draft.select(4, 9).moveByCodePoint(1))
+    }
+
+    @Test fun selectionRespectsSurrogatePairsAndLimit() {
+        val draft = TranslationDraft("a😀b")
+        assertEquals(TranslationDraft("ab", 1), draft.select(2, 3).deleteBackward())
+        val full = TranslationDraft("a".repeat(TRANSLATION_DRAFT_LIMIT))
+        assertEquals(TRANSLATION_DRAFT_LIMIT, full.select(0, 1).insert("b").text.length)
+    }
+
+    @Test fun multilineCursorDoesNotLeaveTheSource() {
+        val draft = TranslationDraft("abcd\nef\nghi").moveTo(3)
+        assertEquals(7, draft.moveLine(1).cursor)
+        assertEquals(0, draft.moveLineEdge(false).cursor)
+        assertEquals(4, draft.moveLineEdge(true).cursor)
+        assertEquals(2, draft.moveTo(7).moveLine(-1).cursor)
+    }
+
     @Test fun doesNotExceedTranslationLimit() {
         val draft = TranslationDraft("a".repeat(TRANSLATION_DRAFT_LIMIT))
         assertEquals(draft, draft.moveTo(0).insert("b").moveTo(draft.cursor))

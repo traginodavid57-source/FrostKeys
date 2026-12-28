@@ -1249,6 +1249,10 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         return true;
     }
 
+    public boolean isTranslationSourceFocused() {
+        return mTranslation != null && mTranslation.isSourceFocused();
+    }
+
     public boolean acceptTranslationCode(int code) {
         return mTranslation != null && mTranslation.acceptCode(code);
     }
