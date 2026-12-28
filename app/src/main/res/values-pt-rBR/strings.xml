@@ -177,7 +177,7 @@
     <string name="more_autocorrect">Mais autocorreção</string>
     <string name="more_autocorrect_summary">Automaticamente corrigir mesmo quando não explicitamente solicitado pelo campo de entrada</string>
     <string name="backup_restore_title">Backup e restauração</string>
-    <string name="backup_restore_message">Salvar ou carregar para/de um arquivo. Aviso: A restauração substituirá dados existentes</string>
+    <string name="backup_restore_message">Salve ou restaure seus dados de um arquivo. A restauração pode substituir as configurações e os arquivos selecionados.</string>
     <string name="button_load_custom">Carregar arquivo</string>
     <string name="file_read_error">Não foi possível ler o arquivo</string>
     <string name="layout_error">Erro de layout: %s</string>

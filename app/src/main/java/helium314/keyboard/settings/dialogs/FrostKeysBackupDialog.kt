@@ -1,14 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.dialogs
 
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
-import androidx.activity.compose.ManagedActivityResultLauncher
-import androidx.activity.result.ActivityResult
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -33,20 +29,18 @@ import helium314.keyboard.latin.backup.BackupCategory
 import helium314.keyboard.latin.backup.BackupInspectionResult
 import helium314.keyboard.latin.backup.FrostKeysBackupManager
 import helium314.keyboard.latin.utils.ExecutorUtils
-import helium314.keyboard.latin.utils.getActivity
 import helium314.keyboard.settings.filePicker
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.settings.SettingsDestination
 import helium314.keyboard.latin.translation.TranslationModels
 import androidx.compose.ui.platform.LocalConfiguration
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FrostKeysBackupDialog(
+    restore: Boolean,
     onDismissRequest: () -> Unit
 ) {
     val context = LocalContext.current
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Export, 1 = Restore
 
     // Personal dictionaries can contain private words; opt in explicitly.
     val selectedExportCategories = remember {
@@ -100,6 +94,22 @@ fun FrostKeysBackupDialog(
         }
     }
 
+    fun openBackupFile() {
+        fileOpenLauncher.launch(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/octet-stream", "application/zip", "*/*"))
+        })
+    }
+
+    var initialPickerOpened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(restore) {
+        if (restore && !initialPickerOpened) {
+            initialPickerOpened = true
+            openBackupFile()
+        }
+    }
+
     Dialog(
         onDismissRequest = { if (!isProcessing) onDismissRequest() },
         properties = DialogProperties(usePlatformDefaultWidth = false,
@@ -126,7 +136,7 @@ fun FrostKeysBackupDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = stringResource(R.string.backup_restore_title),
+                        text = stringResource(if (restore) R.string.button_restore else R.string.button_backup),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -148,42 +158,6 @@ fun FrostKeysBackupDialog(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Tabs: Export vs Restore
-                PrimaryTabRow(
-                    selectedTabIndex = selectedTab,
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp))
-                ) {
-                    Tab(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        enabled = !isProcessing,
-                        text = {
-                            Text(
-                                stringResource(R.string.tab_export_customization),
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    )
-                    Tab(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        enabled = !isProcessing,
-                        text = {
-                            Text(
-                                stringResource(R.string.tab_restore_customization),
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
                 // Body content
                 Box(
                     modifier = Modifier
@@ -192,8 +166,8 @@ fun FrostKeysBackupDialog(
                 ) {
                     if (isProcessing) {
                         CircularProgressIndicator(Modifier.align(Alignment.Center))
-                    } else if (selectedTab == 0) {
-                        // EXPORT TAB
+                    } else if (!restore) {
+                        // BACKUP SELECTION
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -254,7 +228,7 @@ fun FrostKeysBackupDialog(
                             }
                         }
                     } else {
-                        // RESTORE TAB
+                        // RESTORE SELECTION
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -269,14 +243,7 @@ fun FrostKeysBackupDialog(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Button(
-                                        onClick = {
-                                            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                                                addCategory(Intent.CATEGORY_OPENABLE)
-                                                type = "*/*"
-                                                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/octet-stream", "application/zip", "*/*"))
-                                            }
-                                            fileOpenLauncher.launch(intent)
-                                        },
+                                        onClick = { openBackupFile() },
                                         shape = RoundedCornerShape(14.dp),
                                         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp)
                                     ) {
@@ -384,10 +351,7 @@ fun FrostKeysBackupDialog(
                                     Spacer(modifier = Modifier.height(12.dp))
 
                                     OutlinedButton(
-                                        onClick = {
-                                            selectedFileUri = null
-                                            inspectionResult = null
-                                        },
+                                        onClick = { openBackupFile() },
                                         modifier = Modifier.fillMaxWidth(),
                                         shape = RoundedCornerShape(14.dp)
                                     ) {
@@ -412,10 +376,7 @@ fun FrostKeysBackupDialog(
                                     }
 
                                     Button(
-                                        onClick = {
-                                            selectedFileUri = null
-                                            inspectionResult = null
-                                        },
+                                        onClick = { openBackupFile() },
                                         modifier = Modifier.fillMaxWidth(),
                                         shape = RoundedCornerShape(14.dp)
                                     ) {
@@ -430,7 +391,7 @@ fun FrostKeysBackupDialog(
                 // Bottom Action Buttons
                 if (isProcessing) {
                     // Prevent changing selections or launching another operation while working.
-                } else if (selectedTab == 0) {
+                } else if (!restore) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
