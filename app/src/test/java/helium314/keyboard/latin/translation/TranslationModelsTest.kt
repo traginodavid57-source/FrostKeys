@@ -9,6 +9,7 @@ import helium314.keyboard.latin.cloud.CloudManager
 import helium314.keyboard.latin.utils.prefs
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -18,6 +19,7 @@ import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.File
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -84,6 +86,64 @@ class TranslationModelsTest {
         assertEquals(listOf("esen", "enpt"), route(models.keys, "es", "pt"))
         assertTrue(route(models.keys, "en", "en").isEmpty())
         assertTrue(route(models.keys, "en", "nb").isEmpty())
+        assertEquals(listOf("ennl"), route(models.keys, "en", "nl"))
+        assertEquals(listOf("nlen", "enpt"), route(models.keys, "nl", "pt"))
+        assertEquals(listOf("pten", "enhi"), route(models.keys, "pt", "hi"))
+        assertEquals(listOf("ruen", "enpt"), route(models.keys, "ru", "pt"))
+        assertTrue(route(models.keys, "en", "ru").isEmpty())
+        assertEquals(70, models.size)
+    }
+
+    @Test
+    fun coordinatorCanSwitchBackendsBetweenSteps() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val file = ModelFile("model", "test", 3, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+        class FakeEngine : TranslationEngine {
+            var releases = 0
+            override fun init(directory: File, direction: String) = true
+            override fun translate(text: String, direction: String) = "$text|$direction"
+            override fun cancel() {}
+            override fun release() { releases++ }
+        }
+        val first = FakeEngine()
+        val second = FakeEngine()
+        fun makePackage(pair: String, engine: TranslationEngine): TranslationModels.ModelPackage {
+            val dir = File(folder.root, pair)
+            check(dir.mkdir())
+            File(dir, file.localName).writeText("abc")
+            return TranslationModels.ModelPackage(app, folder.root, pair, listOf(file), engine = engine)
+        }
+        val a = makePackage("pten", first)
+        val b = makePackage("enhi", second)
+        try {
+            withTimeout(5000) {
+                a.status.first { !it.busy }
+                b.status.first { !it.busy }
+            }
+            assertEquals("hello|pt->en|en->hi", OfflineTranslator.translate("hello", listOf(a, b)))
+            assertEquals(1, first.releases)
+            assertEquals(0, second.releases)
+        } finally {
+            TranslationModels.engineLock.withLock {
+                OfflineTranslator.unload(a.directory)
+                OfflineTranslator.unload(b.directory)
+            }
+        }
+        assertEquals(1, second.releases)
+    }
+
+    @Test
+    fun downloadsUsePinnedOrigins() {
+        val classic = ModelFile("vocab", "vocab.enpt.spm", 1, "hash")
+        assertEquals(
+            "https://storage.googleapis.com/bergamot-models-sandbox/0.3.3/enpt/vocab.enpt.spm",
+            classic.downloadUrl("enpt"),
+        )
+        val additional = classic.copy(attachmentLocation = "main-workspace/translations-models/test.spm")
+        assertEquals(
+            "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/test.spm",
+            additional.downloadUrl("ennl"),
+        )
     }
 
     @Test

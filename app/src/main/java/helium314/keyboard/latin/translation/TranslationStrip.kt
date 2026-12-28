@@ -218,11 +218,14 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
     private fun Panel() {
         val locale = LocalConfiguration.current.locales[0]
         val catalog = remember { TranslationModels.catalog(ime) }
-        val languages = remember(locale) {
-            catalog.values.flatMap { listOf(it.source, it.target) }.distinct().sortedBy { languageName(it, locale) }
+        val sourceLanguages = remember(locale, catalog) {
+            catalog.values.map { it.source }.distinct().sortedBy { languageName(it, locale) }
         }
-        var source by remember { mutableStateOf(prefs.getString("translation_source", "en")?.takeIf { it == "auto" || it in languages } ?: "en") }
-        var target by remember { mutableStateOf(prefs.getString("translation_target", "pt")?.takeIf { code -> catalog.values.any { it.target == code } } ?: "pt") }
+        val targetLanguages = remember(locale, catalog) {
+            catalog.values.map { it.target }.distinct().sortedBy { languageName(it, locale) }
+        }
+        var source by remember { mutableStateOf(prefs.getString("translation_source", "en")?.takeIf { it == "auto" || it in sourceLanguages } ?: "en") }
+        var target by remember { mutableStateOf(prefs.getString("translation_target", "pt")?.takeIf { it in targetLanguages } ?: "pt") }
         LaunchedEffect(source, target) {
             prefs.edit().putString("translation_source", source).putString("translation_target", target).apply()
         }
@@ -283,7 +286,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                 TextButton(onClick = close::run, modifier = Modifier.semantics { contentDescription = description }) {
                     Text("×", style = MaterialTheme.typography.titleLarge)
                 }
-                Language(source, listOf("auto") + languages, locale, R.string.translation_source, Modifier.weight(1f)) {
+                Language(source, listOf("auto") + sourceLanguages, locale, R.string.translation_source, Modifier.weight(1f)) {
                     source = it
                     changed()
                     requested = true
@@ -297,7 +300,7 @@ class TranslationStrip(private val ime: LatinIME, private val close: Runnable) {
                     requested = true
                 }, enabled = origin != null && route(catalog.keys, target, origin).isNotEmpty(),
                     modifier = Modifier.semantics { contentDescription = swap }) { Text("⇄") }
-                Language(target, languages.filter { code -> catalog.values.any { it.target == code } },
+                Language(target, targetLanguages,
                     locale, R.string.translation_target, Modifier.weight(1f)) {
                     target = it
                     changed()

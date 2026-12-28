@@ -1,9 +1,23 @@
 # FrostKeys — tradução offline
 
 O APK inclui a ponte JNI ARM64 e o catálogo. Os pesos ficam em `noBackupFilesDir/bergamot`.
-A tela **Pacotes de tradução** usa o catálogo fixado em `app/src/main/assets/bergamot-0.3.3.json`.
-Para publicar outra versão, revise os nomes, os tamanhos e os hashes da origem Mozilla, altere o
-catálogo e `MODEL_VERSION` juntos. O botão **Atualizar** instala novamente a versão aprovada pelo app.
+A tela **Pacotes de tradução** combina o catálogo original fixado em
+`app/src/main/assets/bergamot-0.3.3.json` com 51 novas direções em `bergamot-mozilla-v1.json`.
+O primeiro catálogo tem prioridade e os pacotes instalados permanecem no mesmo local.
+Para publicar outra versão, revise os nomes, os tamanhos e os hashes da origem Mozilla.
+O botão **Atualizar** instala novamente a versão aprovada pelo app.
+
+O catálogo adicional usa somente modelos estáveis 1.x de vocabulário único, pesos intgemm alphas
+e shortlist. Os hashes são verificados antes da instalação e do primeiro uso. Não é necessário
+recompilar o JNI para essa extensão do formato existente, mas a compatibilidade de inferência
+de cada modelo adicional precisa ser validada no ARM64. Teste inglês ↔ neerlandês,
+português → hindi via inglês e russo → português via inglês, além dos pares originais.
+Algumas direções são unidirecionais; a lista de origem e destino respeita essa diferença.
+
+Na preparação deste catálogo, os 153 arquivos adicionais responderam a HEAD com o tamanho
+publicado. Os três arquivos de cada direção `ennl`, `nlen`, `enca`, `ruen` e `enhi` foram ainda
+baixados e comparados com os SHA-256 publicados; todos os 15 coincidiram. Isso valida os downloads,
+não a inferência no Android.
 
 ## Compilação nativa
 

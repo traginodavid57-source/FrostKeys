@@ -24,6 +24,7 @@ import java.util.Locale
 
 internal const val MODEL_VERSION = "0.3.3"
 private const val BASE_URL = "https://storage.googleapis.com/bergamot-models-sandbox/$MODEL_VERSION"
+private const val MOZILLA_ATTACHMENTS_URL = "https://firefox-settings-attachments.cdn.mozilla.net"
 
 internal fun languageName(code: String, locale: Locale): String =
     Locale.forLanguageTag(code).getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }
@@ -36,7 +37,18 @@ internal fun route(pairs: Set<String>, source: String, target: String): List<Str
     return if (pairs.containsAll(viaEnglish)) viaEnglish else emptyList()
 }
 
-internal data class ModelFile(val key: String, val name: String, val size: Long, val hash: String) {
+internal data class ModelFile(
+    val key: String,
+    val name: String,
+    val size: Long,
+    val hash: String,
+    val attachmentLocation: String? = null,
+) {
+    // Both origins are pinned in assets. No user text is ever part of a request.
+    fun downloadUrl(pair: String): String = attachmentLocation?.let {
+        "$MOZILLA_ATTACHMENTS_URL/$it"
+    } ?: "$BASE_URL/$pair/$name"
+
     val localName = key + if (key == "vocab") ".spm" else ".bin"
 
     fun verify(input: InputStream, destination: File? = null, progress: (Long) -> Unit = {}) {
@@ -77,15 +89,25 @@ internal object TranslationModels {
         catalog?.let { return it }
         val app = context.applicationContext
         val root = File(app.noBackupFilesDir, "bergamot")
-        val registry = app.assets.open("bergamot-$MODEL_VERSION.json").bufferedReader().use { JSONObject(it.readText()) }
-        return registry.keys().asSequence().sorted().associateWith { pair ->
-            val entry = registry.getJSONObject(pair)
-            val files = listOf("model", "lex", "vocab").map { key ->
-                val spec = entry.getJSONObject(key)
-                ModelFile(key, spec.getString("name"), spec.getLong("size"), spec.getString("expectedSha256Hash"))
+        val packages = linkedMapOf<String, ModelPackage>()
+        // Keep the legacy catalog first: installed packages retain their exact files and paths.
+        for (asset in listOf("bergamot-$MODEL_VERSION.json", "bergamot-mozilla-v1.json")) {
+            val registry = app.assets.open(asset).bufferedReader().use { JSONObject(it.readText()) }
+            for (pair in registry.keys().asSequence().sorted()) {
+                if (pair in packages) continue
+                val entry = registry.getJSONObject(pair)
+                val files = listOf("model", "lex", "vocab").map { key ->
+                    val spec = entry.getJSONObject(key)
+                    ModelFile(
+                        key, spec.getString("name"), spec.getLong("size"),
+                        spec.getString("expectedSha256Hash"),
+                        if (spec.has("attachmentLocation")) spec.getString("attachmentLocation") else null,
+                    )
+                }
+                packages[pair] = ModelPackage(app, root, pair, files)
             }
-            ModelPackage(app, root, pair, files)
-        }.also { catalog = it }
+        }
+        return packages.toSortedMap().also { catalog = it }
     }
 
     class ModelPackage(
@@ -94,6 +116,7 @@ internal object TranslationModels {
         val pair: String,
         private val files: List<ModelFile>,
         private val client: Call.Factory = CloudManager.client,
+        val engine: TranslationEngine = BergamotTranslationEngine,
     ) {
         val source = pair.take(2)
         val target = pair.takeLast(2)
@@ -176,7 +199,7 @@ internal object TranslationModels {
                     var completed = 0L
                     for (file in files) {
                         if (cancelled) throw IOException()
-                        val request = Request.Builder().url("$BASE_URL/$pair/${file.name}").build()
+                        val request = Request.Builder().url(file.downloadUrl(pair)).build()
                         val transfer = client.newCall(request)
                         call = transfer
                         if (!networkAllowed(app)) throw IOException()

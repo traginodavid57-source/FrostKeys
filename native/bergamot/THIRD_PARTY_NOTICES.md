@@ -56,7 +56,18 @@ in `app/src/main/assets/bergamot-0.3.3.json`. Only production entries with a sin
 intgemm alphas weights and a shortlist are included. Each direction uses the three exact filenames, sizes
 and SHA-256 hashes from the registry. Quality estimation is disabled. The app fetches these files on demand
 from the corresponding pair's directory under the same HTTPS origin. The weights are distributed under
-[MPL-2.0](https://github.com/mozilla/translations#readme). The APK contains the catalog only.
+[MPL-2.0](https://github.com/mozilla/translations#readme). The APK contains the catalogs only.
+
+An additional catalog, `app/src/main/assets/bergamot-mozilla-v1.json`, is a pinned subset of
+Mozilla's public [Firefox Remote Settings model dump](https://github.com/mozilla-firefox/firefox/blob/main/services/settings/dumps/main/translations-models.json)
+(Git blob `276ca3340b1a16511623a4881493b13757ace9d3`, retrieved 2026-12-27).
+For new directions only, it includes stable 1.x records without channel filters, with a single
+SentencePiece vocabulary, an intgemm-alphas model and a lexical shortlist, and uses the latest
+complete eligible 1.x version per direction. Downloads use the official Mozilla attachments CDN
+with the exact published sizes and SHA-256 hashes. These weights are also MPL-2.0.
+The original 0.3.3 packages remain unchanged. The additional catalog excludes split-vocabulary
+models, other architectures and pre-release records until native compatibility can be validated.
+The new packages have not yet been inference-tested on the FrostKeys ARM64 bridge.
 
 ## Language identification
 
