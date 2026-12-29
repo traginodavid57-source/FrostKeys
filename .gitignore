@@ -44,3 +44,7 @@ local.properties
 *.keystore
 key/
 crash_reports*.zip
+
+# The local writing engine is built reproducibly for the APK, not committed as a binary.
+!native/local-writing/build.sh
+app/src/main/jniLibs/arm64-v8a/libfrost_local_writing.so

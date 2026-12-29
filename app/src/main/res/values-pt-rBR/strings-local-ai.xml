@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="local_ai_title">IA de digitação offline</string>
+    <string name="local_ai_summary">Use um modelo local em vez do Gemini nas ferramentas de escrita. Nenhum texto é enviado pela internet.</string>
+    <string name="local_ai_model">Modelo de IA de digitação</string>
+    <string name="local_ai_model_summary">Qwen2.5 0.5B · 491 MB · Apache 2.0</string>
+    <string name="local_ai_downloading">Baixando %1$d%% · Toque para cancelar</string>
+    <string name="local_ai_installed">Instalado · Toque para remover</string>
+    <string name="local_ai_download_failed">Falha no download. Toque para tentar novamente.</string>
+    <string name="local_ai_download_confirm">Baixar o modelo de 491 MB do Hugging Face? Depois disso, a IA de digitação funciona sem internet.</string>
+    <string name="local_ai_delete_confirm">Remover o modelo de IA baixado?</string>
+    <string name="local_ai_delete">Remover</string>
+    <string name="local_ai_unsupported">A IA local requer uma build ARM64 com a biblioteca nativa.</string>
+    <string name="local_ai_model_required">Baixe o modelo local nas configurações de Correção de texto.</string>
+    <string name="local_ai_text_limit">Selecione até 600 caracteres para processar offline.</string>
+    <string name="local_ai_busy">A IA local ainda está processando. Tente novamente em instantes.</string>
+    <string name="local_ai_failed">A IA local não conseguiu gerar um resultado completo.</string>
+    <string name="local_ai_continue">Continuar texto</string>
+    <string name="local_ai_changed">O texto ou a seleção mudou. Gere uma nova sugestão.</string>
+    <string name="local_ai_private">A IA de digitação offline está desativada em campos privados.</string>
+    <string name="local_ai_memory">Não há memória livre suficiente para executar a IA local.</string>
+</resources>

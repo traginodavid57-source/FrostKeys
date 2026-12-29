@@ -7,6 +7,11 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Surface
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import helium314.keyboard.latin.localai.LocalWritingModel
+import helium314.keyboard.latin.localai.LocalWritingEngine
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -60,6 +65,8 @@ fun TextCorrectionScreen(
     val gestureEnabled = JniUtils.sHaveGestureLib && prefs.getBoolean(Settings.PREF_GESTURE_INPUT, Defaults.PREF_GESTURE_INPUT)
     val items = listOf(
         SettingsWithoutKey.EDIT_PERSONAL_DICTIONARY,
+        LocalWritingModel.PREF_ENABLED,
+        LocalWritingModel.MODEL_SETTING,
         R.string.settings_category_correction,
         Settings.PREF_BLOCK_POTENTIALLY_OFFENSIVE,
         Settings.PREF_AUTO_CORRECTION,
@@ -107,6 +114,42 @@ fun TextCorrectionScreen(
 }
 
 fun createCorrectionSettings(context: Context) = listOf(
+    Setting(context, LocalWritingModel.PREF_ENABLED, R.string.local_ai_title, R.string.local_ai_summary) {
+        SwitchPreference(it, false)
+    },
+    Setting(context, LocalWritingModel.MODEL_SETTING, R.string.local_ai_model) {
+        val app = LocalContext.current
+        val status by LocalWritingModel.status.collectAsState()
+        var confirm by remember { mutableStateOf(false) }
+        val available = remember { LocalWritingEngine.available }
+        LaunchedEffect(app) { LocalWritingModel.refresh(app) }
+        val description = when {
+            !available -> stringResource(R.string.local_ai_unsupported)
+            status.busy -> stringResource(R.string.local_ai_downloading, status.progress)
+            status.installed -> stringResource(R.string.local_ai_installed)
+            status.failed -> stringResource(R.string.local_ai_download_failed)
+            else -> stringResource(R.string.local_ai_model_summary)
+        }
+        Preference(name = it.title, description = description, onClick = {
+            if (available) {
+                if (status.busy) LocalWritingModel.cancel() else confirm = true
+            }
+        })
+        if (confirm) {
+            AlertDialog(
+                onDismissRequest = { confirm = false },
+                title = { Text(it.title) },
+                text = { Text(stringResource(if (status.installed) R.string.local_ai_delete_confirm else R.string.local_ai_download_confirm)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirm = false
+                        if (status.installed) LocalWritingModel.delete(app) else LocalWritingModel.download(app)
+                    }) { Text(stringResource(if (status.installed) R.string.local_ai_delete else R.string.translation_download)) }
+                },
+                dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(android.R.string.cancel)) } }
+            )
+        }
+    },
     Setting(context, SettingsWithoutKey.EDIT_PERSONAL_DICTIONARY, R.string.edit_personal_dictionary) {
         Preference(
             name = stringResource(R.string.edit_personal_dictionary),

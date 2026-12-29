@@ -81,6 +81,9 @@ import helium314.keyboard.keyboard.KeyboardActionListener
 import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.keyboard.KeyboardTypeface
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.localai.LocalWritingEngine
+import helium314.keyboard.latin.localai.LocalWritingModel
+import helium314.keyboard.latin.translation.canTranslate
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.Constants
@@ -106,6 +109,33 @@ class AiWritingToolsView @JvmOverloads constructor(
     lateinit var keyboardActionListener: KeyboardActionListener
     private var inputConnection: InputConnection? = null
     private var userText: String = ""
+    private data class LocalSnapshot(val text: String, val offset: Int, val start: Int, val end: Int)
+    private var localSnapshot: LocalSnapshot? = null
+    private var localRequest = false
+
+    private fun localSnapshot(connection: InputConnection): LocalSnapshot? {
+        val ime = getLatinIME() ?: return null
+        if (ime.currentInputConnection !== connection ||
+            !canTranslate(ime.currentInputEditorInfo, Settings.getValues().mIncognitoModeEnabled)) return null
+        val extracted = connection.getExtractedText(ExtractedTextRequest(), 0) ?: return null
+        val text = extracted.text?.toString() ?: return null
+        val start = extracted.selectionStart
+        val end = extracted.selectionEnd
+        if (start !in 0..text.length || end !in 0..text.length) return null
+        return LocalSnapshot(text, extracted.startOffset, minOf(start, end), maxOf(start, end))
+    }
+
+    private fun localSource(connection: InputConnection, snapshot: LocalSnapshot): String? {
+        if (snapshot.start != snapshot.end)
+            return snapshot.text.substring(snapshot.start, snapshot.end)
+                .takeIf { connection.getSelectedText(0)?.toString() == it }
+        if (snapshot.offset != 0 || snapshot.text.length > 600) return null
+        val before = connection.getTextBeforeCursor(601, 0)?.toString() ?: return null
+        val after = connection.getTextAfterCursor(601, 0)?.toString() ?: return null
+        return snapshot.text.takeIf {
+            before.length == snapshot.start && before + after == it
+        }
+    }
     private var aiVariations: List<String> = emptyList()
     private var isReplacingSelection = false
     private var isExecutingReplacement = false
@@ -148,7 +178,8 @@ class AiWritingToolsView @JvmOverloads constructor(
             "Professional" to "Rewrite the following text in a professional, formal business tone.",
             "Friendly" to "Rewrite the following text in a warm, friendly, and informal tone.",
             "Old English" to "Rewrite the following text in an Old English/Shakespearean style. Use archaic vocabulary and grammar where appropriate (e.g., thou, thee, thy, -eth endings).",
-            "Smart Reply" to "Based on the following received message, suggest three short, appropriate replies."
+            "Smart Reply" to "Based on the following received message, suggest three short, appropriate replies.",
+            "Continue" to "Suggest three different short continuations of the text, in the original language. Return only the additional words, separated by ---VAR---. Do not repeat the original text."
         )
     }
 
@@ -801,7 +832,8 @@ class AiWritingToolsView @JvmOverloads constructor(
                             "Professional" to context.getString(R.string.ai_tool_professional),
                             "Friendly" to context.getString(R.string.ai_tool_friendly),
                             "Old English" to context.getString(R.string.ai_tool_old_english)
-                        )
+                        ) + if (LocalWritingModel.enabled(context))
+                            listOf("Continue" to context.getString(R.string.local_ai_continue)) else emptyList()
                         toolButtons.forEachIndexed { index, (toolName, displayText) ->
                             val isSelected = selectedTool == toolName
                             customItem(
@@ -931,6 +963,9 @@ class AiWritingToolsView @JvmOverloads constructor(
             updateButtonStates(connection)
             return
         }
+        LocalWritingEngine.cancel()
+        localRequest = false
+        localSnapshot = null
         val selectedText = connection?.getSelectedText(0)?.toString()
         if (!selectedText.isNullOrBlank()) {
             this.userText = selectedText
@@ -954,6 +989,9 @@ class AiWritingToolsView @JvmOverloads constructor(
     }
 
     fun onClose() {
+        if (localRequest) LocalWritingEngine.cancel()
+        localSnapshot = null
+        localRequest = false
         inputConnection = null
         isGenerating = false
         generationSequence++
@@ -976,6 +1014,23 @@ class AiWritingToolsView @JvmOverloads constructor(
 
     private fun onToolClicked(toolName: String, prompt: String) {
         if (isGenerating) return
+        localRequest = LocalWritingModel.enabled(context)
+        localSnapshot = null
+        if (localRequest) {
+            val ic = inputConnection
+            val snapshot = ic?.let { localSnapshot(it) }
+            if (ic == null || snapshot == null) {
+                Toast.makeText(context, R.string.local_ai_private, Toast.LENGTH_SHORT).show()
+                return
+            }
+            val text = localSource(ic, snapshot)
+            if (text == null || text.length > 600) {
+                Toast.makeText(context, R.string.local_ai_text_limit, Toast.LENGTH_SHORT).show()
+                return
+            }
+            userText = text
+            localSnapshot = snapshot
+        }
         if (userText.isBlank()) {
             Toast.makeText(context, R.string.ai_no_text, Toast.LENGTH_SHORT).show()
             return
@@ -997,14 +1052,20 @@ class AiWritingToolsView @JvmOverloads constructor(
         updateIndicators(0)
         startGlowAnimation()
 
-        GeminiService.generateText(context, prompt, userText) { result, exception ->
+        val useLocal = localRequest
+        val sourceText = userText
+        val onResult: (String?, Exception?) -> Unit = { result, exception ->
             val showResponse = Runnable {
                 if (requestGeneration != generationSequence || inputConnection == null || !isAttachedToWindow) {
                     return@Runnable
                 }
                 isGenerating = false
                 stopGlowAnimation()
-                if (exception != null) {
+                if (useLocal && (inputConnection?.let { localSnapshot(it) } != localSnapshot || localSnapshot == null)) {
+                    aiVariations = listOf(context.getString(R.string.ai_error_prefix) + " " +
+                        context.getString(R.string.local_ai_changed), "", "")
+                    copyButton.isEnabled = false
+                } else if (exception != null) {
                     resultRevealGeneration = 0L
                     revealedResultPositions.clear()
                     val displayMessage = if (exception is SecurityException || exception.message?.contains("Gatekeeper", ignoreCase = true) == true) {
@@ -1018,6 +1079,13 @@ class AiWritingToolsView @JvmOverloads constructor(
                     val rawVariations = result.split(DELIMITER)
                         .map { it.trim() }
                         .filter { it.isNotBlank() }
+                        .map { candidate ->
+                            if (useLocal && toolName == "Continue" && !candidate.startsWith(sourceText)) {
+                                val separator = if (sourceText.lastOrNull()?.isWhitespace() == true ||
+                                    candidate.firstOrNull() in listOf('.', ',', '!', '?', ';', ':')) "" else " "
+                                sourceText + separator + candidate
+                            } else candidate
+                        }.distinct()
 
                     // Pad to exactly 3
                     val padded = mutableListOf<String>()
@@ -1036,7 +1104,7 @@ class AiWritingToolsView @JvmOverloads constructor(
                 updateIndicators(0)
             }
 
-            val remainingAnimationMs = if (exception == null && result != null) {
+            val remainingAnimationMs = if (!useLocal && exception == null && result != null) {
                 MIN_RESULT_ANIMATION_MS - (SystemClock.uptimeMillis() - generationStartedAtMs)
             } else {
                 0L
@@ -1047,12 +1115,38 @@ class AiWritingToolsView @JvmOverloads constructor(
                 showResponse.run()
             }
         }
+        if (useLocal) {
+            val localPrompt = if (toolName == "Continue") prompt else "$prompt Return exactly one corrected or rewritten text."
+            LocalWritingEngine.generate(context, localPrompt, sourceText, onResult)
+        } else GeminiService.generateText(context, prompt, sourceText, onResult)
     }
 
     private fun onReplaceClicked(text: String) {
         if (text.isNotBlank() && text != context.getString(R.string.ai_thinking)) {
             val ic = inputConnection ?: getLatinIME()?.currentInputConnection
             if (ic != null) {
+                if (localRequest) {
+                    val snapshot = localSnapshot
+                    if (snapshot == null || localSnapshot(ic) != snapshot || localSource(ic, snapshot) != userText) {
+                        Toast.makeText(context, R.string.local_ai_changed, Toast.LENGTH_SHORT).show()
+                        return
+                    }
+                    val start = snapshot.offset + if (snapshot.start == snapshot.end) 0 else snapshot.start
+                    val end = snapshot.offset + if (snapshot.start == snapshot.end) snapshot.text.length else snapshot.end
+                    isExecutingReplacement = true
+                    ic.beginBatchEdit()
+                    try {
+                        if (ic.finishComposingText() && localSnapshot(ic) == snapshot &&
+                            ic.setSelection(start, end) && ic.commitText(text, 1)) {
+                            Toast.makeText(context, R.string.ai_text_replaced, Toast.LENGTH_SHORT).show()
+                            localSnapshot = null
+                        } else Toast.makeText(context, R.string.local_ai_changed, Toast.LENGTH_SHORT).show()
+                    } finally {
+                        ic.endBatchEdit()
+                        postDelayed({ isExecutingReplacement = false }, 1000)
+                    }
+                    return
+                }
                 isExecutingReplacement = true
                 ic.beginBatchEdit()
                 try {
@@ -1077,6 +1171,10 @@ class AiWritingToolsView @JvmOverloads constructor(
     }
 
     private fun onCopyClicked() {
+        if (localRequest && (localSnapshot == null || inputConnection?.let { localSnapshot(it) } != localSnapshot)) {
+            Toast.makeText(context, R.string.local_ai_changed, Toast.LENGTH_SHORT).show()
+            return
+        }
         val currentPosition = viewPager.currentItem
         val text = aiVariations.getOrNull(currentPosition)
         if (!text.isNullOrBlank() && text != context.getString(R.string.ai_thinking)) {

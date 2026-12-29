@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="local_ai_title">Offline writing AI</string>
+    <string name="local_ai_summary">Use a local model instead of Gemini for writing tools. No text is sent online.</string>
+    <string name="local_ai_model">Writing AI model</string>
+    <string name="local_ai_model_summary">Qwen2.5 0.5B · 491 MB · Apache 2.0</string>
+    <string name="local_ai_downloading">Downloading %1$d%% · Tap to cancel</string>
+    <string name="local_ai_installed">Installed · Tap to remove</string>
+    <string name="local_ai_download_failed">Download failed. Tap to retry.</string>
+    <string name="local_ai_download_confirm">Download the 491 MB model from Hugging Face? Afterwards, writing AI works without internet.</string>
+    <string name="local_ai_delete_confirm">Remove the downloaded writing model?</string>
+    <string name="local_ai_delete">Remove</string>
+    <string name="local_ai_unsupported">Local writing AI requires an ARM64 build with the native library.</string>
+    <string name="local_ai_model_required">Download the local model in Text correction settings first.</string>
+    <string name="local_ai_text_limit">Select up to 600 characters to process offline.</string>
+    <string name="local_ai_busy">Local AI is still processing. Try again shortly.</string>
+    <string name="local_ai_failed">Local AI could not generate a complete result.</string>
+    <string name="local_ai_continue">Continue text</string>
+    <string name="local_ai_changed">Text or selection changed. Generate a new suggestion.</string>
+    <string name="local_ai_private">Offline writing AI is disabled in private fields.</string>
+    <string name="local_ai_memory">Not enough free memory to run the local AI.</string>
+</resources>

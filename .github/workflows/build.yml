@@ -29,6 +29,11 @@ jobs:
       - name: Grant Execute Permission
         run: chmod +x gradlew
 
+      - name: Build local writing AI (ARM64)
+        run: |
+          sdkmanager "ndk;28.0.13004108"
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.0.13004108" bash native/local-writing/build.sh
+
       - name: Build Debug APK
         run: ./gradlew assembleDebug --stacktrace --info
 
