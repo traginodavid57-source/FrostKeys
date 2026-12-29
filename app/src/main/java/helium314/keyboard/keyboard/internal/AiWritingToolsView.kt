@@ -1076,16 +1076,10 @@ class AiWritingToolsView @JvmOverloads constructor(
                     aiVariations = listOf(displayMessage, "", "")
                     copyButton.isEnabled = false
                 } else if (result != null) {
-                    val rawVariations = result.split(DELIMITER)
+                    val rawVariations = if (useLocal) listOf(result) else result.split(DELIMITER)
                         .map { it.trim() }
                         .filter { it.isNotBlank() }
-                        .map { candidate ->
-                            if (useLocal && toolName == "Continue" && !candidate.startsWith(sourceText)) {
-                                val separator = if (sourceText.lastOrNull()?.isWhitespace() == true ||
-                                    candidate.firstOrNull() in listOf('.', ',', '!', '?', ';', ':')) "" else " "
-                                sourceText + separator + candidate
-                            } else candidate
-                        }.distinct()
+                        .distinct()
 
                     // Pad to exactly 3
                     val padded = mutableListOf<String>()
@@ -1116,8 +1110,7 @@ class AiWritingToolsView @JvmOverloads constructor(
             }
         }
         if (useLocal) {
-            val localPrompt = if (toolName == "Continue") prompt else "$prompt Return exactly one corrected or rewritten text."
-            LocalWritingEngine.generate(context, localPrompt, sourceText, onResult)
+            LocalWritingEngine.generate(context, toolName, sourceText, Settings.getValues().mLocale, onResult)
         } else GeminiService.generateText(context, prompt, sourceText, onResult)
     }
 

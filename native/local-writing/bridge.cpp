@@ -14,7 +14,7 @@ std::mutex generation;
 std::once_flag initialized;
 bool abort_decode(void *) { return cancelled.load(); }
 
-std::string generate(const std::string &path, const std::string &prompt, int limit) {
+std::string generate(const std::string &path, const std::string &prompt, int limit, bool continuation) {
     std::call_once(initialized, [] {
         llama_log_set([](ggml_log_level, const char *, void *) {}, nullptr);
         llama_backend_init();
@@ -56,7 +56,28 @@ std::string generate(const std::string &path, const std::string &prompt, int lim
             n = llama_token_to_piece(vocab, token, piece.data(), piece.size(), 0, false);
             if (n > 0) result.append(piece.data(), n);
         } else if (n > 0) result.append(local, n);
-        if (n < 0 || llama_decode(ctx.get(), llama_batch_get_one(&token, 1)) != 0) return {};
+        if (n < 0) return {};
+        // Unlike a rewrite, a short continuation can safely stop at one sentence.
+        // Ignore leading whitespace when searching for a boundary.
+        if (continuation) {
+            const auto first = result.find_first_not_of(" \t\r\n");
+            if (first != std::string::npos) {
+                const auto end = result.find_first_of(".!?\r\n", first);
+                if (end != std::string::npos)
+                    return result.substr(0, end + (result[end] == '\r' || result[end] == '\n' ? 0 : 1));
+                for (const char *punct : {"。", "！", "？"}) {
+                    const auto boundary = result.find(punct, first);
+                    if (boundary != std::string::npos) return result.substr(0, boundary + std::char_traits<char>::length(punct));
+                }
+            }
+        }
+        if (i + 1 < limit && llama_decode(ctx.get(), llama_batch_get_one(&token, 1)) != 0) return {};
+    }
+    if (continuation && !cancelled.load()) {
+        // At the token budget, keep only completed words. Never discard an otherwise
+        // useful short suggestion because the model failed to emit an end token.
+        const auto end = result.find_last_of(" \t\r\n");
+        if (end != std::string::npos) return result.substr(0, end);
     }
     // Don't offer a truncated correction that could silently remove the user's text.
     return {};
@@ -65,7 +86,7 @@ std::string generate(const std::string &path, const std::string &prompt, int lim
 
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_helium314_keyboard_latin_localai_LocalWritingEngine_nativeGenerate(
-    JNIEnv *env, jobject, jstring path, jbyteArray prompt, jint max_tokens) {
+    JNIEnv *env, jobject, jstring path, jbyteArray prompt, jint max_tokens, jboolean continuation) {
     std::lock_guard<std::mutex> lock(generation);
     try {
         if (!path || !prompt || max_tokens < 1 || max_tokens > 256) return nullptr;
@@ -78,7 +99,7 @@ Java_helium314_keyboard_latin_localai_LocalWritingEngine_nativeGenerate(
         std::string input(size, '\0');
         env->GetByteArrayRegion(prompt, 0, size, reinterpret_cast<jbyte *>(input.data()));
         if (env->ExceptionCheck()) return nullptr;
-        auto result = generate(file, input, max_tokens);
+        auto result = generate(file, input, max_tokens, continuation == JNI_TRUE);
         if (cancelled.load() || result.empty()) return nullptr;
         auto out = env->NewByteArray(result.size());
         if (out) env->SetByteArrayRegion(out, 0, result.size(), reinterpret_cast<const jbyte *>(result.data()));
