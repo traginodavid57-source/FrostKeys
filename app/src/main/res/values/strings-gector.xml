@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="gector_title">Offline grammar correction</string>
+    <string name="gector_summary">Use GECToR to correct grammar and proofread in the writing tools, without sending text online.</string>
+    <string name="gector_packages">Grammar language packs</string>
+    <string name="gector_packages_summary">Download only the languages you use.</string>
+    <string name="gector_package_count">%1$d of %2$d packs installed</string>
+    <string name="gector_download_info">Each language is a separate model. Downloads require internet; correction runs entirely on your device.</string>
+    <string name="gector_installed">Installed</string>
+    <string name="gector_download_failed">Download failed</string>
+    <string name="gector_attribution">Grammar models by Proofbird (proofbird.app). Licence and notices are included in each pack.</string>
+    <string name="gector_unavailable">ONNX Runtime is unavailable on this device.</string>
+    <string name="gector_missing">Download the grammar pack for %1$s in Text correction settings.</string>
+    <string name="gector_failed">Offline grammar correction could not be completed.</string>
+    <string name="gector_download_confirm">Download %1$s from Hugging Face? No typed text is uploaded.</string>
+    <string name="gector_delete_confirm">Remove this grammar language pack?</string>
+    <string name="gector_compact">Compact (INT8)</string>
+    <string name="gector_original">Original (%1$s)</string>
+    <string name="gector_installed_compact">Installed (INT8)</string>
+    <string name="gector_compact_confirm">Download the smaller INT8 model from FrostKeys releases? If it is not published yet, the download will fail. You can choose the original instead.</string>
+</resources>

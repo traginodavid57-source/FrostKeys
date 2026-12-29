@@ -39,7 +39,7 @@ internal object LocalWritingEngine {
             .build()
     }
 
-    private fun detectLanguage(text: String): String? =
+    internal fun detectLanguage(text: String): String? =
         runCatching { detectTranslationLanguage(detector, text) }.getOrNull()
 
     fun generate(context: Context, tool: String, text: String, keyboardLocale: Locale, callback: (String?, Exception?) -> Unit) {

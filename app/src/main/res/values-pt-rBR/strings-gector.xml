@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="gector_title">Correção gramatical offline</string>
+    <string name="gector_summary">Use o GECToR para corrigir a gramática e revisar textos nas ferramentas de escrita, sem enviar dados pela internet.</string>
+    <string name="gector_packages">Pacotes de correção gramatical</string>
+    <string name="gector_packages_summary">Baixe apenas os idiomas que você usa.</string>
+    <string name="gector_package_count">%1$d de %2$d pacotes instalados</string>
+    <string name="gector_download_info">Cada idioma tem um modelo separado. O download precisa de internet; a correção funciona inteiramente no seu dispositivo.</string>
+    <string name="gector_installed">Instalado</string>
+    <string name="gector_download_failed">Falha no download</string>
+    <string name="gector_attribution">Modelos gramaticais do Proofbird (proofbird.app). As licenças e os avisos estão incluídos em cada pacote.</string>
+    <string name="gector_unavailable">O ONNX Runtime não está disponível neste dispositivo.</string>
+    <string name="gector_missing">Baixe o pacote de correção gramatical de %1$s nas configurações de Correção de texto.</string>
+    <string name="gector_failed">Não foi possível concluir a correção gramatical offline.</string>
+    <string name="gector_download_confirm">Baixar %1$s do Hugging Face? Nenhum texto digitado será enviado.</string>
+    <string name="gector_delete_confirm">Remover este pacote de correção gramatical?</string>
+    <string name="gector_compact">Compacto (INT8)</string>
+    <string name="gector_original">Original (%1$s)</string>
+    <string name="gector_installed_compact">Instalado (INT8)</string>
+    <string name="gector_compact_confirm">Baixar o modelo INT8 reduzido das versões do FrostKeys? Se ainda não estiver publicado, o download falhará. Você pode escolher o original.</string>
+</resources>

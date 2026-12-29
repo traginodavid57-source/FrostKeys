@@ -1,0 +1,418 @@
+[
+  {
+    "id": "pt-br",
+    "revision": "fc0f1dd813e501d88e91c8464132c27172e88a62",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "name": "model.onnx",
+        "size": 434778984,
+        "sha256": "397539e26a87cbd00d8ffa442ea16f79a975783f7b7359e0e927abc25b809d85"
+      },
+      {
+        "name": "config.json",
+        "size": 12696,
+        "sha256": "4b52a11f0a2e3e5e5fd6e54a8f85ad25eb61693470a4eaaf3c60cad17e3a5d76"
+      },
+      {
+        "name": "tokenizer.json",
+        "size": 677790,
+        "sha256": "bcc8fe4209dffce14189a4319759f834e84c7df0a0bee8bfc6b576d4e2c6d387"
+      },
+      {
+        "name": "gector-meta.json",
+        "size": 1452,
+        "sha256": "6df7a934d790ced5b6ac07327696612123c709df0de68c5fdae7b169d3f54459"
+      },
+      {
+        "name": "language-rules.json",
+        "size": 1008,
+        "sha256": "2d39c4ec951d62ed48234050654038aac64f3c38cf5f555ef490711d39c2a185"
+      },
+      {
+        "name": "gector-guards.json",
+        "size": 9715,
+        "sha256": "0033869091bf9135617e2a1469adbd829792105e2d1f9c768e3e9698a2ff2426"
+      },
+      {
+        "name": "verb-form-vocab.txt",
+        "size": 1225057,
+        "sha256": "73e0561b6231506641977a998a34926dcb89e96855c0f580d2d487779559d798"
+      },
+      {
+        "name": "LICENSE",
+        "size": 11358,
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "name": "NOTICE",
+        "size": 684,
+        "sha256": "fc5ebaeffe623681a706172ea1da712b9582c7bc4d2eb2f790a1c36b6e108e01"
+      }
+    ]
+  },
+  {
+    "id": "pt-pt",
+    "revision": "8a91d3c5f77523f0d4a539e70fe34f3b4d727ccc",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "name": "model.onnx",
+        "size": 434692856,
+        "sha256": "8dc5cf79d2b9eaad9daf489323f5959f042f6126f5863d31acb000d0d8c1f0a9"
+      },
+      {
+        "name": "config.json",
+        "size": 11776,
+        "sha256": "3ee3995e71f02140ca6cf28bfda74ea25313b735d9ec21c322ac32db4c9d3674"
+      },
+      {
+        "name": "tokenizer.json",
+        "size": 677790,
+        "sha256": "bcc8fe4209dffce14189a4319759f834e84c7df0a0bee8bfc6b576d4e2c6d387"
+      },
+      {
+        "name": "gector-meta.json",
+        "size": 1452,
+        "sha256": "8b8dad0756245a9e2bd4bb3da13640cc1439feb7655b76ad721055807e067adc"
+      },
+      {
+        "name": "language-rules.json",
+        "size": 1008,
+        "sha256": "2d39c4ec951d62ed48234050654038aac64f3c38cf5f555ef490711d39c2a185"
+      },
+      {
+        "name": "gector-guards.json",
+        "size": 22919,
+        "sha256": "45dbdae06cd7a1344c6f48f8464ed2e395d2aa987e96fbc6c8a3ac52b27e7a06"
+      },
+      {
+        "name": "verb-form-vocab.txt",
+        "size": 1132939,
+        "sha256": "f92f357af82129f56c459259da45fde515c42c98cce826476fbefb14fadecec5"
+      },
+      {
+        "name": "LICENSE",
+        "size": 11358,
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "name": "NOTICE",
+        "size": 713,
+        "sha256": "0c248f554bea7866a481a18696b3abe099b93377e9b4433e34f418d6ce214f41"
+      }
+    ]
+  },
+  {
+    "id": "en",
+    "revision": "2afde13759fb56bdb2b3d72ccd94dc16a2adbe10",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "name": "model.onnx",
+        "size": 433118060,
+        "sha256": "fe80ee10aa344b9aa3ffd8a11e1c8b7bc5fefca79df0e03d1599629b7cb47af3"
+      },
+      {
+        "name": "config.json",
+        "size": 19450,
+        "sha256": "ddd9e3b56a65c26ee49340ca866585a378f1396823ba6918870668d2e40683ed"
+      },
+      {
+        "name": "tokenizer.json",
+        "size": 668923,
+        "sha256": "343989712a36cd8b253efeaf8baf6a08b9d2583f78e395e83832e8ee9f8d8ee1"
+      },
+      {
+        "name": "gector-meta.json",
+        "size": 1499,
+        "sha256": "6e39b2179ce36db23f14c7f4c40baa8d5201cc2385278f3effa8602e6d7a2ade"
+      },
+      {
+        "name": "language-rules.json",
+        "size": 1175,
+        "sha256": "4320808c4dafcc06611dd664661240868ed05c592cefe27aee65a002899fc676"
+      },
+      {
+        "name": "gector-guards.json",
+        "size": 11320,
+        "sha256": "c8d0adaf60e427b4d9633aa62dd5d32a7776604549b30e4ffa495d41bd5c83a0"
+      },
+      {
+        "name": "verb-form-vocab.txt",
+        "size": 4759710,
+        "sha256": "54cd9ac4cb6357f92e0be88279626e7914d08d2f227ba2b681387081398e34a3"
+      },
+      {
+        "name": "LICENSE",
+        "size": 11358,
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "name": "NOTICE",
+        "size": 616,
+        "sha256": "b1db6f06881c41881f7defbde425122f6c4c29c1eaec33fea7c43bde4170e7a3"
+      }
+    ]
+  },
+  {
+    "id": "es",
+    "revision": "7673b5073f81645f5d3e1d102f75562d0b4331e4",
+    "license": "cc-by-4.0",
+    "files": [
+      {
+        "name": "model.onnx",
+        "size": 438000876,
+        "sha256": "9cc8d161ac7ec5629092091fc73010097f911622d1e24c2aa5d40d2e64861a0e"
+      },
+      {
+        "name": "config.json",
+        "size": 7405,
+        "sha256": "72ac56e3f576e5433c7ce7aeb25f0c5e24e010ec818bb27bfbee6bc78c1f2857"
+      },
+      {
+        "name": "tokenizer.json",
+        "size": 729354,
+        "sha256": "b8bbcf34543923c217e5e22ce6f54e2090424191142a9d469f53214a1b3ef3b8"
+      },
+      {
+        "name": "gector-meta.json",
+        "size": 1365,
+        "sha256": "b7ec6caeabf776746ec925e23d5c83291ce32e27568cb9eb92d28998eb2260af"
+      },
+      {
+        "name": "language-rules.json",
+        "size": 1107,
+        "sha256": "9ca6074c83cfe558d343133dd66857c7d0577518bb928c25f6e44706d6d6d122"
+      },
+      {
+        "name": "gector-guards.json",
+        "size": 7122,
+        "sha256": "ef4a69377a1d170be334da948e831c5be480ab150fb0397f1bbb9ce05abb5ba5"
+      },
+      {
+        "name": "verb-form-vocab.txt",
+        "size": 1495999,
+        "sha256": "9eabf6a85782cbb3770c120c21c8a5b6575bffdb1bccf1717d26f3e648aaa0aa"
+      },
+      {
+        "name": "LICENSE",
+        "size": 18657,
+        "sha256": "9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411"
+      },
+      {
+        "name": "NOTICE",
+        "size": 910,
+        "sha256": "daa8f160d3a7c4a9cd4abe025eb4f39776fc9ea537a515990a775c6a7782b612"
+      }
+    ]
+  },
+  {
+    "id": "fr",
+    "revision": "2b74e8c15e6b305a9030163dfc26e882ebfe5942",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "name": "model.onnx",
+        "size": 420066142,
+        "sha256": "ec9c8c3a7eb0b9350bf5a488f36db46b97f92cc369c97039563c742b46343098"
+      },
+      {
+        "name": "config.json",
+        "size": 29776,
+        "sha256": "c961b9e33f2a6482d77d75c9acbfce8e639602f5e6a9b9a9c03b04f69c726d0d"
+      },
+      {
+        "name": "tokenizer.json",
+        "size": 545587,
+        "sha256": "432db6ba420ee5f42c120b96449530950ae104bf9cd046acb193581902519add"
+      },
+      {
+        "name": "gector-meta.json",
+        "size": 1345,
+        "sha256": "b492c3ed48e692e7084710ad5e06c86e6cf0fb1f3a8e281ea64447a7845c1c8e"
+      },
+      {
+        "name": "language-rules.json",
+        "size": 1089,
+        "sha256": "d083fa3fd0f85146cf0749382f8806f31ffa5e1196398a10d10bdc5c581acb3a"
+      },
+      {
+        "name": "gector-guards.json",
+        "size": 9891,
+        "sha256": "f29afdf714d7a6a515b21f7d3c30dcae4e3064bfa23c41d40a4374d3fb72c456"
+      },
+      {
+        "name": "verb-form-vocab.txt",
+        "size": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "name": "LICENSE",
+        "size": 11358,
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "name": "NOTICE",
+        "size": 627,
+        "sha256": "ea3bd95d2ecded3be204f4e947ad74ebfafda74a2151c8b25449d0e51efc0649"
+      }
+    ]
+  },
+  {
+    "id": "de",
+    "revision": "8f8d52ed882b2d97a05362ddd840d96e5307b610",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "name": "model.onnx",
+        "size": 439049392,
+        "sha256": "5fd15c786a8a05dafe9bdf307a060eba00388e16d68b75f034b2ffca8c5243fd"
+      },
+      {
+        "name": "config.json",
+        "size": 16827,
+        "sha256": "3a694674f65fda3cc0e1d4cbdc90666307aff966b305066cee149be6ebb4957e"
+      },
+      {
+        "name": "tokenizer.json",
+        "size": 729060,
+        "sha256": "45253db94c657c7b89880de2c8872e10cd0561577e9393e1f5f4df27b0165087"
+      },
+      {
+        "name": "gector-meta.json",
+        "size": 1391,
+        "sha256": "7e8433d3cf272e68e43aebcbb3272b29a79ba3f220bc912c8022e132bc00e894"
+      },
+      {
+        "name": "language-rules.json",
+        "size": 1268,
+        "sha256": "c4a0108c708fa4424781e4d6b9ecf2af19164e5a7fda0327376604f409540a95"
+      },
+      {
+        "name": "gector-guards.json",
+        "size": 17389,
+        "sha256": "35276949df62bfc2a055f5be87ddefa07b97e3e3ffa113dee2b318c3b66413ab"
+      },
+      {
+        "name": "verb-form-vocab.txt",
+        "size": 1906092,
+        "sha256": "310408353bb7bcdcb496e537e9112eca9e2343241d87d7312d74f176753ccae2"
+      },
+      {
+        "name": "LICENSE",
+        "size": 11358,
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "name": "NOTICE",
+        "size": 712,
+        "sha256": "458b8cdda1e7a297f55d201402611ec8b99d922c4ae000fd4d82c88277e78ac6"
+      }
+    ]
+  },
+  {
+    "id": "it",
+    "revision": "7453effe9242c3e2e52df7d419c5fc103795b1da",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "name": "model.onnx",
+        "size": 447166034,
+        "sha256": "5c0fb2a2226146363013703bd25eb8b7b419f63314c6b5362bb8480b72bba61f"
+      },
+      {
+        "name": "config.json",
+        "size": 67951,
+        "sha256": "df90305a9b4dfd5f4f5ebc07eee165379af4bd147306c9f6134b972f5521d89a"
+      },
+      {
+        "name": "tokenizer.json",
+        "size": 724337,
+        "sha256": "cf25facc6c5097ce86aca17c17d186d298e23ebc312521a30a2362621f760792"
+      },
+      {
+        "name": "gector-meta.json",
+        "size": 1358,
+        "sha256": "f13c012a52aa1b2571dcb6768daee31feee426e9ee06eda4fe38fcecab5977d1"
+      },
+      {
+        "name": "language-rules.json",
+        "size": 976,
+        "sha256": "c2b9a858be896a1fe81eed20aa90b4f77d2ec64dce739499c55e1b53524599f6"
+      },
+      {
+        "name": "gector-guards.json",
+        "size": 7622,
+        "sha256": "446e6a94c24b173fe50da07432308f9628e8d5b52120e462d57a367096f21ee6"
+      },
+      {
+        "name": "verb-form-vocab.txt",
+        "size": 1759274,
+        "sha256": "778093953da770029e4b8c429634bf08cc3434278dd179495326f71d48cab3b1"
+      },
+      {
+        "name": "LICENSE",
+        "size": 11358,
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "name": "NOTICE",
+        "size": 685,
+        "sha256": "f6432c5162646cbbf16713078c8ec11b99163eb5e7e139c7cc7e34e4bf9499d3"
+      }
+    ]
+  },
+  {
+    "id": "nl",
+    "revision": "84d7cfeda1148e35c6996312f235737127af36e7",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "name": "model.onnx",
+        "size": 435091620,
+        "sha256": "098b49e0bd601f4fda79c76208fc7fbaab839855d3a5d2d9323376291e25d520"
+      },
+      {
+        "name": "config.json",
+        "size": 7097,
+        "sha256": "458801a3cdbd9c02203c5f7942ed5f2c496dbcb9d2ca6d4d9f253a3957ed9842"
+      },
+      {
+        "name": "tokenizer.json",
+        "size": 714372,
+        "sha256": "eeb8adbc2244df90528ee72e53d56ccc189b9f7710a00f4cffc55631e52a994c"
+      },
+      {
+        "name": "gector-meta.json",
+        "size": 1347,
+        "sha256": "f1d06329adee6fd123edc5c5b80b09a2a00bfef415c3b0f36ee415324913a4be"
+      },
+      {
+        "name": "language-rules.json",
+        "size": 940,
+        "sha256": "1506038a2331e13e27c8b8a9a3d21e28e6a58a16591de1e2454b154c008c5b8a"
+      },
+      {
+        "name": "gector-guards.json",
+        "size": 423684,
+        "sha256": "4cef28d6de88adb4902566172591ea9845e8ff9ab0de542d944652f77eacd4db"
+      },
+      {
+        "name": "verb-form-vocab.txt",
+        "size": 566624,
+        "sha256": "8adfc0a6750aa4a6367b4d54ea40d3d6af07ab8880890e90cd764b93657c67ca"
+      },
+      {
+        "name": "LICENSE",
+        "size": 11358,
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "name": "NOTICE",
+        "size": 766,
+        "sha256": "8a4ea48914be23ed974df4bc5d12d0078cffc8482658042bf104c1dca0f9c185"
+      }
+    ]
+  }
+]

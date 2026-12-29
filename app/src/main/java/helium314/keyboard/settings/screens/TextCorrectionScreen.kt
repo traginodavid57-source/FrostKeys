@@ -12,6 +12,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import helium314.keyboard.latin.localai.LocalWritingModel
 import helium314.keyboard.latin.localai.LocalWritingEngine
+import helium314.keyboard.latin.localai.gector.GectorModels
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -65,6 +66,8 @@ fun TextCorrectionScreen(
     val gestureEnabled = JniUtils.sHaveGestureLib && prefs.getBoolean(Settings.PREF_GESTURE_INPUT, Defaults.PREF_GESTURE_INPUT)
     val items = listOf(
         SettingsWithoutKey.EDIT_PERSONAL_DICTIONARY,
+        GectorModels.PREF_ENABLED,
+        GectorModels.PACKAGES_SETTING,
         LocalWritingModel.PREF_ENABLED,
         LocalWritingModel.MODEL_SETTING,
         R.string.settings_category_correction,
@@ -114,6 +117,12 @@ fun TextCorrectionScreen(
 }
 
 fun createCorrectionSettings(context: Context) = listOf(
+    Setting(context, GectorModels.PREF_ENABLED, R.string.gector_title, R.string.gector_summary) {
+        SwitchPreference(it, false)
+    },
+    Setting(context, GectorModels.PACKAGES_SETTING, R.string.gector_packages, R.string.gector_packages_summary) {
+        GectorPackagesPreference(it.title)
+    },
     Setting(context, LocalWritingModel.PREF_ENABLED, R.string.local_ai_title, R.string.local_ai_summary) {
         SwitchPreference(it, false)
     },

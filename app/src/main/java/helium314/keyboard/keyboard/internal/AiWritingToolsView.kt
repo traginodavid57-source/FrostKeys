@@ -82,7 +82,10 @@ import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.keyboard.KeyboardTypeface
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.localai.LocalWritingEngine
+import helium314.keyboard.latin.RichInputMethodManager
 import helium314.keyboard.latin.localai.LocalWritingModel
+import helium314.keyboard.latin.localai.gector.GectorEngine
+import helium314.keyboard.latin.localai.gector.GectorModels
 import helium314.keyboard.latin.translation.canTranslate
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.common.ColorType
@@ -964,6 +967,7 @@ class AiWritingToolsView @JvmOverloads constructor(
             return
         }
         LocalWritingEngine.cancel()
+        GectorEngine.cancel()
         localRequest = false
         localSnapshot = null
         val selectedText = connection?.getSelectedText(0)?.toString()
@@ -989,7 +993,10 @@ class AiWritingToolsView @JvmOverloads constructor(
     }
 
     fun onClose() {
-        if (localRequest) LocalWritingEngine.cancel()
+        if (localRequest) {
+            LocalWritingEngine.cancel()
+            GectorEngine.cancel()
+        }
         localSnapshot = null
         localRequest = false
         inputConnection = null
@@ -1014,7 +1021,8 @@ class AiWritingToolsView @JvmOverloads constructor(
 
     private fun onToolClicked(toolName: String, prompt: String) {
         if (isGenerating) return
-        localRequest = LocalWritingModel.enabled(context)
+        val useGector = GectorModels.enabled(context) && toolName in listOf("Fix Grammar", "Proofread")
+        localRequest = useGector || LocalWritingModel.enabled(context)
         localSnapshot = null
         if (localRequest) {
             val ic = inputConnection
@@ -1109,7 +1117,9 @@ class AiWritingToolsView @JvmOverloads constructor(
                 showResponse.run()
             }
         }
-        if (useLocal) {
+        if (useGector) {
+            GectorEngine.generate(context, sourceText, RichInputMethodManager.getInstance().currentSubtypeLocale, onResult)
+        } else if (useLocal) {
             LocalWritingEngine.generate(context, toolName, sourceText, Settings.getValues().mLocale, onResult)
         } else GeminiService.generateText(context, prompt, sourceText, onResult)
     }

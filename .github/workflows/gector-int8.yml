@@ -1,0 +1,55 @@
+name: Build GECToR INT8 language packs
+on:
+  push:
+    branches: [feat/offline-translation]
+    paths:
+      - app/src/main/assets/gector-models.json
+      - tools/build-gector-int8.py
+      - .github/workflows/gector-int8.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/feat/offline-translation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [pt-br, pt-pt, en, es, fr, de, it, nl]
+    concurrency:
+      group: gector-int8-${{ matrix.language }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install quantizer
+        run: python -m pip install onnxruntime==1.23.2 onnx==1.24.0
+      - name: Quantize and smoke test
+        env:
+          LANGUAGE_ID: ${{ matrix.language }}
+          PYTHONHASHSEED: '0'
+        run: python tools/build-gector-int8.py --id "$LANGUAGE_ID" --output compact
+      - name: Publish tested pack
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LANGUAGE_ID: ${{ matrix.language }}
+        run: |
+          set -euo pipefail
+          REV=$(python -c 'import json; print(json.load(open("compact/manifest.json"))["revision"][:12])')
+          TAG="gector-int8-v1-$LANGUAGE_ID-$REV"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release already exists; leaving immutable assets unchanged."
+            exit 0
+          fi
+          gh release create "$TAG" compact/model.onnx compact/manifest.json compact/notices.zip \
+            --target "$GITHUB_SHA" --title "GECToR INT8: $LANGUAGE_ID ($REV)" \
+            --notes "Quantized Proofbird grammar model; original source and license in notices.zip. Smoke comparison passed. Not an APK release." \
+            --latest=false

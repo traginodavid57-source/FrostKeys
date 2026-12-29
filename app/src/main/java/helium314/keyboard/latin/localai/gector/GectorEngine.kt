@@ -1,0 +1,269 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.latin.localai.gector
+
+import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtSession
+import android.app.ActivityManager
+import android.content.Context
+import android.util.Log
+import helium314.keyboard.latin.R
+import helium314.keyboard.latin.localai.LocalWritingEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.nio.FloatBuffer
+import java.nio.LongBuffer
+import java.text.BreakIterator
+import java.util.Locale
+import java.util.concurrent.CancellationException
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.withLock
+import kotlin.math.exp
+
+/** Optional local editing model. No session, text or network access on the typing hot path. */
+internal object GectorEngine {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val busy = AtomicBoolean(false)
+    private val cancelled = AtomicBoolean(false)
+    private val runLock = Any()
+    private var activeRun: OrtSession.RunOptions? = null
+    private class UserError(message: String) : IllegalStateException(message)
+
+    val available: Boolean by lazy { runCatching { OrtEnvironment.getEnvironment() }.isSuccess }
+
+    fun generate(context: Context, text: String, keyboard: Locale, callback: (String?, Exception?) -> Unit) {
+        val app = context.applicationContext
+        if (!available || !GectorModels.enabled(app)) {
+            callback(null, IllegalStateException(app.getString(R.string.gector_unavailable)))
+            return
+        }
+        if (text.isBlank() || text.length > 600) {
+            callback(null, IllegalArgumentException(app.getString(R.string.local_ai_text_limit)))
+            return
+        }
+        if (!busy.compareAndSet(false, true)) {
+            callback(null, IllegalStateException(app.getString(R.string.local_ai_busy)))
+            return
+        }
+        cancelled.set(false)
+        scope.launch {
+            var error: Exception? = null
+            val result = try {
+                val detected = if (text.count { it.isLetter() } >= 18) LocalWritingEngine.detectLanguage(text) else null
+                val id = GectorModels.languageId(detected ?: keyboard.language, keyboard)
+                val pack = GectorModels.all(app).firstOrNull { it.id == id }
+                GectorModels.modelLock.withLock {
+                    checkActive()
+                    if (pack == null || !pack.installed(app)) {
+                        throw UserError(app.getString(R.string.gector_missing,
+                            Locale.forLanguageTag(id).getDisplayName(Locale.getDefault())))
+                    }
+                    val memory = ActivityManager.MemoryInfo()
+                    (app.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
+                    if (memory.lowMemory || memory.availMem < 900L * 1024 * 1024) {
+                        throw UserError(app.getString(R.string.local_ai_memory))
+                    }
+                    Model(pack.directory(app), pack.locale).correct(text)
+                }
+            } catch (e: Exception) {
+                // Never log typed or corrected text.
+                Log.d("FrostGector", "Correction stopped: ${e.javaClass.simpleName}")
+                error = if (e is UserError) e else IllegalStateException(app.getString(R.string.gector_failed))
+                null
+            } finally {
+                busy.set(false)
+            }
+            withContext(Dispatchers.Main) { callback(result, error) }
+        }
+    }
+
+    fun cancel() {
+        if (!busy.get()) return
+        synchronized(runLock) {
+            cancelled.set(true)
+            try { activeRun?.setTerminate(true) } catch (_: Exception) { /* result discarded */ }
+        }
+    }
+
+    private fun checkActive() {
+        if (cancelled.get()) throw CancellationException()
+    }
+
+    private fun run(session: OrtSession, inputs: Map<String, OnnxTensor>): OrtSession.Result {
+        OrtSession.RunOptions().use { options ->
+            synchronized(runLock) {
+                checkActive()
+                activeRun = options
+            }
+            try { return session.run(inputs, options) }
+            finally { synchronized(runLock) { activeRun = null } }
+        }
+    }
+
+    private class Model(directory: File, private val locale: Locale) {
+        private val dir = directory
+        private val env = OrtEnvironment.getEnvironment()
+        private val config = JSONObject(File(dir, "config.json").readText())
+        private val meta = JSONObject(File(dir, "gector-meta.json").readText()).getJSONObject("defaults")
+        private val rules = JSONObject(File(dir, "language-rules.json").readText())
+        private val guards = JSONObject(File(dir, "gector-guards.json").readText()).getJSONArray("guards")
+        private val labelMap = config.getJSONObject("id2label")
+        private val labels = List(labelMap.length()) { labelMap.getString(it.toString()) }
+        private val keep = labels.indexOf(config.optString("keep_label", "\$KEEP"))
+        private val incorrect = config.getJSONObject("d_id2label").let { map ->
+            map.keys().asSequence().first { map.getString(it) == config.optString("incorrect_label", "\$INCORRECT") }.toInt()
+        }
+        // Conservative threshold while the Android port is being validated.
+        private val threshold = maxOf(0.80, meta.optDouble("min_error_prob", 0.8))
+        private val keepConfidence = meta.optDouble("keep_confidence", 0.0)
+        private val passes = meta.optInt("n_iteration", 5).coerceIn(1, 5)
+        private val tokenizer = JSONObject(File(dir, "tokenizer.json").readText())
+        private val vocabulary = tokenizer.getJSONObject("model").getJSONObject("vocab").let { v ->
+            v.keys().asSequence().associateWith { v.getInt(it) }
+        }
+        private val glued = (rules.optJSONObject("elision")?.optJSONArray("nonElidingArticles")
+            ?: rules.optJSONArray("nonElidingArticles")).strings().toSet()
+        private val verbs = buildMap {
+            File(dir, "verb-form-vocab.txt").forEachLine { line ->
+                val fields = line.trim().split(':', limit = 2)
+                if (fields.size == 2) {
+                    val forms = fields[0].split('_', limit = 2)
+                    if (forms.size == 2) put(forms[0] + "_" + fields[1], forms[1])
+                }
+            }
+        }
+        private val guardList = List(guards.length()) { guards.getJSONObject(it) }
+        private val knownWrong = guardList.filter { it.optString("type") == "known_wrong_edits" }
+            .flatMap { it.optJSONArray("entries").strings() }
+        private val protectedWords = guardList.filter { it.optString("type") == "keep_numbers" }
+            .flatMap { it.optString("words").split('|') }.toSet()
+        private val protectedPhrases = guardList.filter { it.optString("type") == "keep_after_phrase" }
+            .flatMap { it.optString("words").split('|') }.filter { it.isNotBlank() }
+        private val skipPattern = Regex("https?://|www\\.|[\\w.+-]+@[\\w.-]+\\.[a-z]{2,}|[\u200b\u200d\ufeff]", RegexOption.IGNORE_CASE)
+
+        init {
+            require(keep >= 0 && incorrect in 0..1 && labels.size in 2..10000)
+            require(tokenizer.getJSONObject("model").getString("type") == "WordPiece")
+            require(!tokenizer.getJSONObject("normalizer").optBoolean("lowercase", false))
+        }
+
+        private fun tensor(ids: LongArray) =
+            OnnxTensor.createTensor(env, LongBuffer.wrap(ids), longArrayOf(1, ids.size.toLong()))
+
+        private fun probability(buffer: FloatBuffer, start: Int, count: Int, selected: Int): Double {
+            var max = Float.NEGATIVE_INFINITY
+            for (i in 0 until count) max = maxOf(max, buffer.get(start + i))
+            var sum = 0.0
+            for (i in 0 until count) sum += exp((buffer.get(start + i) - max).toDouble())
+            return exp((buffer.get(start + selected) - max).toDouble()) / sum
+        }
+
+        private fun tags(session: OrtSession, encoded: GectorText.Encoded): List<String> {
+            tensor(encoded.ids).use { input ->
+                tensor(LongArray(encoded.ids.size) { 1L }).use { mask ->
+                    run(session, mapOf("input_ids" to input, "attention_mask" to mask)).use { result ->
+                        val logits = (result.get("logits_labels").orElseThrow() as OnnxTensor).floatBuffer
+                        val wrong = (result.get("logits_d").orElseThrow() as OnnxTensor).floatBuffer
+                        require(logits.limit() == encoded.ids.size * labels.size && wrong.limit() == encoded.ids.size * 2)
+                        val hasError = encoded.starts.any { probability(wrong, it * 2, 2, incorrect) >= threshold }
+                        if (!hasError) return List(encoded.starts.size) { "\$KEEP" }
+                        return encoded.starts.mapIndexed { index, token ->
+                            if (index in encoded.unknown) return@mapIndexed "\$KEEP"
+                            val offset = token * labels.size
+                            var best = keep
+                            var bestLogit = Float.NEGATIVE_INFINITY
+                            for (i in labels.indices) {
+                                val value = logits.get(offset + i)
+                                if (value > bestLogit) { bestLogit = value; best = i }
+                            }
+                            val p = probability(logits, offset, labels.size, best)
+                            val keepP = probability(logits, offset, labels.size, keep) + keepConfidence
+                            if (p < threshold || keepP >= p) "\$KEEP" else labels[best]
+                        }
+                    }
+                }
+            }
+        }
+
+        private fun allowed(words: List<GectorText.Word>, index: Int, original: String, replacement: String): Boolean {
+            if (original.any { it.isDigit() }) return false
+            val lower = original.lowercase(Locale.ROOT)
+            val prev = words.take((index - 1).coerceAtLeast(0)).joinToString(" ") { it.text }
+            val next = words.drop(index).joinToString(" ") { it.text }
+            if (replacement.isEmpty() && (lower in protectedWords ||
+                    (index > 1 && original.firstOrNull()?.isUpperCase() == true))) return false
+            if (original.isNotEmpty() && protectedPhrases.any {
+                    val p = prev.lowercase(Locale.ROOT)
+                    p == it || p.endsWith(" $it")
+                }) return false
+            if (original.isNotEmpty() && knownWrong.any { entry ->
+                    val mark = "[$original -> $replacement]"
+                    val location = entry.indexOf(mark)
+                    location >= 0 && prev.endsWith(entry.substring(0, location).trimEnd()) &&
+                        next.startsWith(entry.substring(location + mark.length).trimStart())
+                }) return false
+            val nextWord = words.getOrNull(index)?.text?.lowercase(Locale.ROOT)
+            if (guardList.any { g ->
+                    g.optString("type") == "epicene_article" && nextWord != null && nextWord in g.optString("words").split('|') &&
+                        "$lower>${replacement.lowercase(Locale.ROOT)}" in g.optString("pairs").split('|')
+                }) return false
+            return true
+        }
+
+        private fun sentence(session: OrtSession, source: String): String {
+            if (source.isBlank() || skipPattern.containsMatchIn(source)) return source
+            var current = source
+            val seen = mutableSetOf(source)
+            repeat(passes) {
+                checkActive()
+                val words = GectorText.words(current, glued)
+                if (words.isEmpty()) return current
+                val encoded = GectorText.encode(words, vocabulary) ?: return current
+                val tags = tags(session, encoded)
+                val edited = GectorText.apply(current, words, tags, verbs) { i, old, new -> allowed(words, i, old, new) }
+                if (edited.isBlank() || edited.length > source.length * 2 + 64 || !seen.add(edited)) return current
+                current = edited
+            }
+            return current
+        }
+
+        fun correct(text: String): String {
+            checkActive()
+            return OrtSession.SessionOptions().use { options ->
+                options.setIntraOpNumThreads(2)
+                options.setInterOpNumThreads(1)
+                env.createSession(File(dir, "model.onnx").path, options).use { session ->
+                    require(session.inputNames.containsAll(listOf("input_ids", "attention_mask")))
+                    require(session.outputNames.containsAll(listOf("logits_labels", "logits_d")))
+                    val result = StringBuilder()
+                    val iterator = BreakIterator.getSentenceInstance(locale)
+                    // Keep line separators exactly; never merge words across a newline.
+                    val chunks = Regex("[^\\r\\n]+|[\\r\\n]+").findAll(text)
+                    for (chunk in chunks) {
+                        val part = chunk.value
+                        if (part.all { it == '\r' || it == '\n' }) { result.append(part); continue }
+                        iterator.setText(part)
+                        var start = iterator.first()
+                        var end = iterator.next()
+                        while (end != BreakIterator.DONE) {
+                            result.append(sentence(session, part.substring(start, end)))
+                            start = end
+                            end = iterator.next()
+                        }
+                    }
+                    checkActive()
+                    result.toString()
+                }
+            }
+        }
+
+        private fun JSONArray?.strings(): List<String> =
+            if (this == null) emptyList() else List(length()) { getString(it) }
+    }
+}
