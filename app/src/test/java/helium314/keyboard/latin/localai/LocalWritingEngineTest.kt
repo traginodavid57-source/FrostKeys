@@ -30,15 +30,54 @@ class LocalWritingEngineTest {
         assertTrue(prompt.contains("Oi mano manda o arquivo"))
     }
 
-    @Test fun continuePrefillsAndPreservesOriginalText() {
+    @Test fun continueUsesCompleteChatTurnAndPreservesOriginalText() {
         val original = "Hoje eu acordei cedo e"
         val prompt = LocalWritingPrompts.build("Continue", original, "pt").toString(Charsets.UTF_8)
-        assertTrue(prompt.endsWith("<|im_start|>assistant\n" + original))
+        assertTrue(prompt.endsWith("<|im_start|>assistant\n"))
+        assertTrue(prompt.contains("vou descansar um pouco."))
+        assertTrue(prompt.contains("$original<|im_end|>"))
+        assertFalse(prompt == LocalWritingPrompts.build("Continue", original, "pt", true).toString(Charsets.UTF_8))
         assertEquals("$original fui caminhar.", LocalWritingPrompts.appendContinuation(original, " fui caminhar."))
         assertEquals("$original fui caminhar.", LocalWritingPrompts.appendContinuation(original, "$original fui caminhar."))
         assertEquals("$original fui caminhar.", LocalWritingPrompts.appendContinuation("$original ", "fui caminhar."))
         assertNull(LocalWritingPrompts.appendContinuation(original, original))
         assertNull(LocalWritingPrompts.appendContinuation(original, "."))
+    }
+
+    @Test fun continuationRetriesAfterEmptyOrUnusableResponse() {
+        val original = "Hoje eu acordei cedo e"
+        for (first in listOf(null, "", ".", original, original.uppercase(), " ")) {
+            val attempts = mutableListOf<Boolean>()
+            val result = LocalWritingPrompts.continueText(original, { retry ->
+                attempts.add(retry)
+                if (retry) "fui caminhar." else first
+            }) { true }
+            assertEquals("$original fui caminhar.", result)
+            assertEquals(listOf(false, true), attempts)
+        }
+    }
+
+    @Test fun continuationRetriesOnlyWhenNecessary() {
+        val original = "Hoje eu acordei cedo e"
+        val attempts = mutableListOf<Boolean>()
+        val result = LocalWritingPrompts.continueText(original, { retry ->
+            attempts.add(retry)
+            "tomei café."
+        }) { true }
+        assertEquals("$original tomei café.", result)
+        assertEquals(listOf(false), attempts)
+        assertNull(LocalWritingPrompts.continueText(original, { "." }) { true })
+        assertEquals("$original tomei café.", LocalWritingPrompts.continueText(original, { retry ->
+            if (retry) "tomei café." else "I went to the store."
+        }) { !it.contains("store") })
+    }
+
+    @Test fun continuationIgnoresLabelsAndStopsAfterFirstUsefulSentence() {
+        val original = "Hoje eu acordei cedo e"
+        assertEquals("$original fui caminhar.", LocalWritingPrompts.appendContinuation(original, "Continuação: fui caminhar. Depois voltei."))
+        assertEquals("$original fui caminhar.", LocalWritingPrompts.appendContinuation(original, ".\nfui caminhar."))
+        assertEquals("$original fui caminhar.", LocalWritingPrompts.appendContinuation(original, "$original fui caminhar."))
+        assertEquals("a agora", LocalWritingPrompts.appendContinuation("a", "agora"))
     }
 
     @Test fun continuationHandlesPunctuationAndUnspacedScripts() {

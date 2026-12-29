@@ -3,6 +3,7 @@ package helium314.keyboard.latin.localai
 
 import android.content.Context
 import android.app.ActivityManager
+import android.util.Log
 import androidx.annotation.Keep
 import com.optimaize.langdetect.LanguageDetectorBuilder
 import com.optimaize.langdetect.ngram.NgramExtractors
@@ -21,8 +22,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal object LocalWritingEngine {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val busy = AtomicBoolean(false)
+    private val cancelled = AtomicBoolean(false)
     val available: Boolean by lazy { runCatching { System.loadLibrary("frost_local_writing") }.isSuccess }
-    private external fun nativeGenerate(path: String, prompt: ByteArray, maxTokens: Int, continuation: Boolean): ByteArray?
+    private external fun nativeGenerate(
+        path: String, prompt: ByteArray, maxTokens: Int, continuation: Boolean, sample: Boolean
+    ): ByteArray?
+    private external fun nativeLastStatus(): String
     private external fun nativeReset()
     private external fun nativeCancel()
 
@@ -57,6 +62,7 @@ internal object LocalWritingEngine {
             callback(null, IllegalStateException(app.getString(R.string.local_ai_busy)))
             return
         }
+        cancelled.set(false)
         nativeReset()
         scope.launch {
             val result = try {
@@ -64,21 +70,42 @@ internal object LocalWritingEngine {
                 val language = detected ?: keyboardLocale.language.takeIf { it.isNotBlank() } ?: Locale.getDefault().language
                 val continuation = tool == "Continue"
                 val expected = if (tool == "Old English") "en" else language
-                val budget = if (continuation) 32 else 256
+                val budget = if (continuation) 48 else 256
                 val model = LocalWritingModel.file(app).absolutePath
-                fun request(retry: Boolean): String? =
-                    nativeGenerate(model, LocalWritingPrompts.build(tool, text, language, retry), budget, continuation)
-                        ?.toString(Charsets.UTF_8)?.trim()?.takeIf { it.isNotBlank() && !it.contains('\uFFFD') }
-                fun wrongLanguage(value: String): Boolean =
-                    value.count { it.isLetter() } >= 12 && detectLanguage(value)?.let { it != expected } == true
-                var generated = request(false)
-                // Never silently translate a sentence the user asked to correct or rewrite.
-                // Retry once for a confidently detected language change, not for an ambiguous short result.
-                if (generated != null && wrongLanguage(generated)) {
-                    generated = request(true)?.takeUnless { wrongLanguage(it) }
+                fun request(retry: Boolean): String? {
+                    if (cancelled.get()) return null
+                    val bytes = nativeGenerate(
+                        model, LocalWritingPrompts.build(tool, text, language, retry), budget,
+                        continuation, continuation && retry
+                    )
+                    val value = bytes?.toString(Charsets.UTF_8)?.trim()?.takeIf { it.isNotBlank() && !it.contains('\uFFFD') }
+                    if (continuation) {
+                        // Diagnostics contain status codes only, never typed text or generated text.
+                        val status = nativeLastStatus()
+                        val accepted = value?.let { LocalWritingPrompts.appendContinuation(text, it) } != null
+                        Log.d("FrostLocalWriting", "Continue retry=$retry native=$status usable=$accepted")
+                    }
+                    return value?.takeUnless { cancelled.get() }
                 }
-                if (continuation && generated != null) LocalWritingPrompts.appendContinuation(text, generated) else generated
-            } catch (_: Exception) {
+                fun wrongLanguage(value: String): Boolean =
+                    value.count { it.isLetter() } >= (if (continuation) 24 else 12) &&
+                        detectLanguage(value)?.let { it != expected } == true
+                if (continuation) {
+                    LocalWritingPrompts.continueText(text, ::request) { suffix ->
+                        val wrong = wrongLanguage(suffix)
+                        if (wrong) Log.d("FrostLocalWriting", "Continue rejected: language mismatch")
+                        !wrong && !cancelled.get()
+                    }
+                } else {
+                    var generated = request(false)
+                    // Preserve the existing, working rewrite/grammar behavior.
+                    if (generated != null && wrongLanguage(generated)) {
+                        generated = request(true)?.takeUnless { wrongLanguage(it) }
+                    }
+                    generated
+                }
+            } catch (e: Exception) {
+                Log.w("FrostLocalWriting", "Generation failed: ${e.javaClass.simpleName}")
                 null
             } finally {
                 busy.set(false)
@@ -90,6 +117,9 @@ internal object LocalWritingEngine {
     }
 
     fun cancel() {
-        if (busy.get() && available) nativeCancel()
+        if (busy.get() && available) {
+            cancelled.set(true)
+            nativeCancel()
+        }
     }
 }
