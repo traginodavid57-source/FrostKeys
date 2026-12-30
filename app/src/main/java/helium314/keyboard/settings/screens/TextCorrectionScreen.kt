@@ -66,7 +66,6 @@ fun TextCorrectionScreen(
     val gestureEnabled = JniUtils.sHaveGestureLib && prefs.getBoolean(Settings.PREF_GESTURE_INPUT, Defaults.PREF_GESTURE_INPUT)
     val items = listOf(
         SettingsWithoutKey.EDIT_PERSONAL_DICTIONARY,
-        helium314.keyboard.latin.voice.VoicePack.KEY,
         GectorModels.PREF_ENABLED,
         GectorModels.LIVE,
         GectorModels.PACKAGES_SETTING,
@@ -119,9 +118,6 @@ fun TextCorrectionScreen(
 }
 
 fun createCorrectionSettings(context: Context) = listOf(
-    Setting(context, helium314.keyboard.latin.voice.VoicePack.KEY, R.string.voice_title, R.string.voice_description) {
-        helium314.keyboard.latin.voice.VoicePreference(it.title)
-    },
     Setting(context, GectorModels.PREF_ENABLED, R.string.gector_title, R.string.gector_summary) {
         SwitchPreference(it, false)
     },

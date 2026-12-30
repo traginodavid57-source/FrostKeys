@@ -65,16 +65,3 @@ test "$(git -C "$SRC" rev-parse HEAD)" = "$PIN"
 OUT="$ROOT/app/src/main/jniLibs/arm64-v8a"
 mkdir -p "$OUT"
 cp "$WORK/build-arm64/libfrost_local_writing.so" "$OUT/"
-
-# Independent static ggml copy: never export its symbols into the IME process.
-VOICE_SRC="$WORK/whisper-4979e04"
-if [ ! -d "$VOICE_SRC/.git" ]; then
-    git clone --depth 1 --branch v1.8.2 https://github.com/ggml-org/whisper.cpp.git "$VOICE_SRC"
-fi
-test "$(git -C "$VOICE_SRC" rev-parse HEAD)" = 4979e04f5dcaccb36057e059bbaed8a2f5288315
-"$CMAKE" -S "$ROOT/native/voice" -B "$WORK/voice-arm64" -G Ninja -DCMAKE_MAKE_PROGRAM="$(command -v "$NINJA")" \
-    -DCMAKE_BUILD_TYPE=Release -DWHISPER_SRC="$VOICE_SRC" \
-    -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
-    -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DANDROID_STL=c++_static
-"$CMAKE" --build "$WORK/voice-arm64" --target frost_voice --parallel "${LOCAL_AI_JOBS:-4}"
-cp "$WORK/voice-arm64/libfrost_voice.so" "$OUT/"

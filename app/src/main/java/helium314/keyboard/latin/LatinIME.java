@@ -196,8 +196,6 @@ public class LatinIME extends InputMethodService implements
     private View mInputView;
     private InsetsOutlineProvider mInsetsUpdater;
     private SuggestionStripView mSuggestionStripView;
-    private final helium314.keyboard.latin.voice.OfflineVoice mOfflineVoice =
-            new helium314.keyboard.latin.voice.OfflineVoice(this);
     private final helium314.keyboard.latin.localai.gector.LiveGrammar mGrammar =
             new helium314.keyboard.latin.localai.gector.LiveGrammar(this);
 
@@ -644,7 +642,6 @@ public class LatinIME extends InputMethodService implements
                 if (key.startsWith("pref_offline_grammar") || Settings.PREF_ALWAYS_INCOGNITO_MODE.equals(key))
                     mGrammar.clear();
                 if (Settings.PREF_ALWAYS_INCOGNITO_MODE.equals(key) && sharedPreferences.getBoolean(key, false)) {
-                    mOfflineVoice.close();
                     mKeyboardSwitcher.closeTranslation();
                     mKeyboardSwitcher.clearTextStickers();
                 }
@@ -1049,7 +1046,6 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onDestroy() {
-        mOfflineVoice.close();
         mGrammar.clear();
         mIsDestroyed = true;
         sInstance = null;
@@ -1205,7 +1201,6 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onStartInput(final EditorInfo editorInfo, final boolean restarting) {
-        mOfflineVoice.close();
         mGrammar.clear();
         mKeyboardSwitcher.closeTranslation();
         mKeyboardSwitcher.startTextStickerEditor();
@@ -1215,7 +1210,6 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onStartInputView(final EditorInfo editorInfo, final boolean restarting) {
         mHandler.onStartInputView(editorInfo, restarting);
-        mOfflineVoice.close();
         mGrammar.clear();
         mStatsUtilsManager.onStartInputView();
         FrostedGlassHelper.configureFrostedGlass(this, mInputView, FrostedGlassHelper.isFrostedTheme(this));
@@ -1224,7 +1218,6 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onFinishInputView(final boolean finishingInput) {
         StatsUtils.onFinishInputView();
-        mOfflineVoice.close();
         mGrammar.clear();
         mKeyboardSwitcher.closeTranslation();
         mKeyboardSwitcher.clearTextStickers();
@@ -1235,7 +1228,6 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onFinishInput() {
-        mOfflineVoice.close();
         mGrammar.clear();
         mKeyboardSwitcher.closeTranslation();
         mKeyboardSwitcher.clearTextStickers();
@@ -1244,7 +1236,6 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onCurrentInputMethodSubtypeChanged(final InputMethodSubtype subtype) {
-        mOfflineVoice.close();
         mGrammar.clear();
         // Note that the calling sequence of onCreate() and
         // onCurrentInputMethodSubtypeChanged()
@@ -1504,7 +1495,6 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onWindowHidden() {
-        mOfflineVoice.close();
         mGrammar.clear();
         super.onWindowHidden();
         mLifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE);
@@ -1565,7 +1555,6 @@ public class LatinIME extends InputMethodService implements
             final int composingSpanStart, final int composingSpanEnd) {
         mKeyboardSwitcher.onTranslationInputChanged();
         mGrammar.changed(mSuggestionStripView, mRichImm.getCurrentSubtypeLocale());
-        if (oldSelStart != newSelStart || oldSelEnd != newSelEnd) mOfflineVoice.close();
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
                 composingSpanStart, composingSpanEnd);
         mKeyboardSwitcher.onTextStickerSelectionChanged(newSelStart == newSelEnd);
@@ -1974,11 +1963,6 @@ public class LatinIME extends InputMethodService implements
             }
         }
         if (KeyCode.VOICE_INPUT == event.getKeyCode()) {
-            if (helium314.keyboard.latin.voice.VoicePack.INSTANCE.enabled(this)) {
-                mGrammar.clear();
-                mOfflineVoice.start(mRichImm.getCurrentSubtypeLocale());
-                return;
-            }
             mRichImm.switchToShortcutIme(this);
         }
         if (event.getKeyCode() == KeyCode.TOGGLE_FLOATING_MODE) {
