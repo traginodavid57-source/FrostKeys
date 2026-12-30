@@ -21,7 +21,13 @@ SAMPLES = {
     "pt-pt": ["A casa são muito bonito.", "Nós vai ao cinema.", "Voce esta cansada?", "Vou a praia.", "Hoje acordei cedo e estou bem."],
     "en": ["She go to school every day.", "I has a book.", "They is happy.", "This is a good day."],
     "es": ["Ella tienen un libro.", "Las casas son bonito.", "Nosotros va al cine.", "Hoy hace buen tiempo."],
-    "fr": ["Les maisons est grandes.", "Je suis aller au cinéma.", "Nous parle français.", "Il fait beau aujourd'hui."],
+    "fr": [
+        "Les maisons est grandes.", "Je suis aller au cinéma.", "Nous parle français.", "Il fait beau aujourd'hui.",
+        "Je suis très heureux de vous rencontrer.", "Les enfants jouent dans le jardin.",
+        "Elle mange une pomme.", "Nous avons parlé hier.", "Ils est fatigués.",
+        "Je veux aller à la plage.", "Les fleurs est belles.", "Tu parle très vite.",
+        "Il a des livres intéressants.", "Nous sont partis tôt.",
+    ],
     "de": ["Ich haben ein Buch.", "Wir geht ins Kino.", "Die Kinder spielt.", "Heute ist ein schöner Tag."],
     "it": ["Io hanno un libro.", "Noi va al cinema.", "Le case sono bello.", "Oggi è una bella giornata."],
     "nl": ["Ik hebben een boek.", "Wij gaat naar school.", "De kinderen speelt.", "Vandaag is een mooie dag."],
@@ -107,8 +113,13 @@ def main():
         for entry in pack["files"]:
             fetch(pack, entry, source)
         target = args.output / "model.onnx"
+        # French crosses the edit-confidence threshold with per-tensor weights.
+        # Per-channel INT8 preserves each projection channel's scale; keep the
+        # same strict FP32 parity gate and the existing method for other packs.
+        per_channel = args.id == "fr"
         quantize_dynamic(str(source / "model.onnx"), str(target), weight_type=QuantType.QInt8,
-                         op_types_to_quantize=["MatMul", "Gemm", "Gather"])
+                         op_types_to_quantize=["MatMul", "Gemm", "Gather"],
+                         per_channel=per_channel)
         reference = decisions(source / "model.onnx", source, SAMPLES[args.id])
         compact = decisions(target, source, SAMPLES[args.id])
         print("FP32:", reference, "\nINT8:", compact)
@@ -126,7 +137,8 @@ def main():
                 z.write(source / name, name)
             z.writestr("CHANGES.txt", f"Proofbird GECToR {args.id}\n"
                        f"Original revision: {pack['revision']}\nLicense: {pack['license']}\n"
-                       "FrostKeys modified the ONNX weights using dynamic QInt8 quantization.\n"
+                       f"FrostKeys modified the ONNX weights using dynamic QInt8 quantization "
+                       f"({'per-channel' if per_channel else 'per-tensor'}).\n"
                        "Original: https://huggingface.co/proofbird/gector-bert-" + args.id + "\n")
         print(json.dumps(manifest))
 if __name__ == "__main__":
