@@ -87,18 +87,35 @@ class LiveGrammar(private val ime: LatinIME) {
                             clear()
                             return@setOnClickListener
                         }
-                        clear()
                         val ic = original.connection
+                        val from = original.end - original.text.length
+                        // Compose editors may defer selection changes until endBatchEdit.
+                        // Validate the original before selecting, then queue both edits together.
+                        ime.finishInputForTranslation()
+                        if (ticket != generation || snapshot() != original) {
+                            clear()
+                            return@setOnClickListener
+                        }
                         ic.beginBatchEdit()
-                        try {
-                            ime.finishInputForTranslation()
-                            if (snapshot() != original) return@setOnClickListener
-                            val from = original.end - original.text.length
-                            if (!ic.setSelection(from, original.end)) return@setOnClickListener
-                            if (ic.getSelectedText(0)?.toString() != original.text || !ic.commitText(corrected, 1)) {
+                        val applied = try {
+                            if (!ic.finishComposingText() || !ic.setSelection(from, original.end)) {
+                                false
+                            } else if (!ic.commitText(corrected, 1)) {
                                 ic.setSelection(original.end, original.end)
-                            } else ime.resetAfterGrammar(from + corrected.length)
-                        } finally { ic.endBatchEdit() }
+                                false
+                            } else true
+                        } finally {
+                            ic.endBatchEdit()
+                        }
+                        if (applied) {
+                            clear()
+                            if (ime.currentInputConnection === ic) {
+                                ime.resetAfterGrammar(from + corrected.length)
+                            }
+                        } else {
+                            android.widget.Toast.makeText(ime, R.string.gector_failed,
+                                android.widget.Toast.LENGTH_SHORT).show()
+                        }
                     }
                 }
                 chip = button
