@@ -102,10 +102,13 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
         const val THEME_SAND = "sand"
         const val THEME_VIOLETTE = "violette"
         const val THEME_FROSTED_GLASS = "frosted_glass"
+        const val THEME_LIQUID_GLASS = "frosted_liquid_glass"
         fun getAvailableDefaultColors(prefs: SharedPreferences, isNight: Boolean) = listOfNotNull(
             if (!isNight) THEME_LIGHT else null, THEME_DARK,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) THEME_DYNAMIC else null,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !helium314.keyboard.latin.FrostedGlassHelper.isKnownFrostedGlassBlurUnsupportedDevice()) THEME_FROSTED_GLASS else null,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                !helium314.keyboard.latin.FrostedGlassHelper.isKnownFrostedGlassBlurUnsupportedDevice()) THEME_LIQUID_GLASS else null,
             if (prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE) == STYLE_HOLO) THEME_HOLO_WHITE else null,
             THEME_DARKER,
             THEME_BLACK,
@@ -198,7 +201,7 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) DynamicColors(context, themeStyle, hasBorders, backgroundImage)
                     else getThemeColors(THEME_LIGHT, themeStyle, context, prefs, isNight)
                 }
-                THEME_FROSTED_GLASS -> {
+                THEME_FROSTED_GLASS, THEME_LIQUID_GLASS -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         val keyTransparency = livePreviewValues?.keyTransparency
                             ?: (if (isNight) prefs.getInt(Settings.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT, Defaults.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT)
@@ -314,6 +317,7 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                             keyHintText,
                             keyboardBackground = backgroundImage,
                             isFrosted = true,
+                            isLiquidGlass = themeName == THEME_LIQUID_GLASS,
                             keyBorderColor = null,
                             specialKeyBackground = specialKeyBackground,
                             enterKeyBackground = enterKeyBackground,

@@ -854,6 +854,7 @@ New dictionary:
     <string name="theme_name_sand" tools:keep="@string/theme_name_sand">Sand</string>
     <!-- Theme name for violette theme -->
     <string name="theme_name_violette" tools:keep="@string/theme_name_violette">Violette</string>
+    <string name="theme_name_frosted_liquid_glass">Liquid Glass</string>
     <string name="theme_name_frosted_glass">Frosted Glass</string>
     <string name="theme_frosted_glass_settings_header">Frosted Glass Settings</string>
     <string name="pref_frosted_blur_radius_title">Background Blur Radius</string>
