@@ -104,7 +104,8 @@ internal object GectorEngine {
                     }
                     val model = modelFor(pack, app)
                     checkActive()
-                    model.correct(text)
+                    val corrected = model.correct(text)
+                    if (live) LivePunctuation.suggest(text, corrected, pack.locale.language) else corrected
                 }
             } catch (e: Exception) {
                 // Never log typed or corrected text.
@@ -303,5 +304,55 @@ internal object GectorEngine {
 
         private fun JSONArray?.strings(): List<String> =
             if (this == null) emptyList() else List(length()) { getString(it) }
+    }
+}
+
+// Conservative sentence cues for live suggestions only. The user confirms the edit.
+internal object LivePunctuation {
+    private data class Cues(val question: String, val contrast: String, val statement: String)
+    private val rules = mapOf(
+        "pt" to Cues("como (?:você|voce|vc|tu|vai|está|estão|foi)|onde (?:você|voce|vc|fica|está|estão)|que horas|qual (?:é|o|a)|quanto custa|por que (?:você|vc|ele|ela)|quando (?:você|vc|vamos)|tudo bem|o que (?:você|vc|aconteceu)|quem (?:é|foi)", "mas|porém", "(?:eu|nós|ele|ela|eles|elas) (?:vou|vamos|fui|fomos|foi|foram|estou|estamos|está|estão|tenho|temos|gosto|cheguei|acordei|terminei)"),
+        "en" to Cues("how (?:are|is|do|did)|where (?:is|are|do|did)|what (?:is|are|time|do|did)|why (?:is|are|do|did)|can you|could you|do you|are you", "but", "(?:i|we|they|she|he) (?:am|are|is|went|have|finished|arrived)"),
+        "es" to Cues("cómo (?:estás|está|te)|dónde (?:está|estás|queda)|qué hora|cuánto cuesta|por qué|quién es", "pero", "(?:yo|nosotros) (?:voy|vamos|estoy|estamos|fui|fuimos)"),
+        "fr" to Cues("comment (?:ça va|allez-vous|vas-tu)|où (?:est|sont)|quelle heure|est-ce que|combien coûte", "mais", "(?:je|nous) (?:suis|sommes|vais|allons|avons)"),
+        "de" to Cues("wie geht|wo (?:ist|sind)|wie viel kostet|wann (?:ist|kommt)|kannst du|was ist", "aber", "(?:ich|wir) (?:bin|sind|habe|haben|gehe|gehen)"),
+        "it" to Cues("come (?:stai|sta|va)|dove (?:sei|si trova)|che ore|quanto costa|chi è", "ma", "(?:io|noi) (?:sono|siamo|ho|abbiamo|vado|andiamo)"),
+        "nl" to Cues("hoe gaat|waar (?:is|zijn)|hoe laat|wat is|kun je|wat kost", "maar", "(?:ik|wij) (?:ben|zijn|heb|hebben|ga|gaan)")
+    )
+    private val unsafe = Regex("""[/:@#\x60<>{}\[\]"“”()\\]|[\p{Cf}\p{So}]|\w\.\w|[\r\n]""")
+    private val greeting = Regex("""^(oi|olá|ola|oie|bom dia|boa tarde|boa noite)(,?) +(?=como |tudo bem\b|onde |que horas |qual |você |vc )""", RegexOption.IGNORE_CASE)
+    private val incomplete = Regex("""\b(e|ou|que|de|em|no|na|o|a|os|as|um|uma|para|pra|com|por|mas|do|da|ao|and|or|the|to|in|of|with|but|y|el|la|en|con|et|le|les|à|und|der|die|das|mit|il|di|per|een|van)$""")
+    private val word = Regex("""\p{L}+""")
+
+    fun suggest(original: String, corrected: String, language: String): String {
+        val cues = rules[language] ?: return corrected
+        if (original.isBlank() || corrected.isBlank() || unsafe.containsMatchIn(original) ||
+            unsafe.containsMatchIn(corrected)) return corrected
+        val leading = corrected.takeWhile { it.isWhitespace() }
+        var body = corrected.drop(leading.length)
+        if (body.isBlank() || Regex("""[.!?…].""").containsMatchIn(body)) return corrected
+        val hello = if (language == "pt") greeting.find(body) else null
+        val clause = body.drop(hello?.value?.length ?: 0).removePrefix("¿").lowercase(Locale.ROOT)
+        val question = Regex("^(?:${cues.question})(?: |$)").containsMatchIn(clause.trimEnd('.', '?', '!'))
+        if (hello != null && hello.groupValues[2].isEmpty()) {
+            val pos = hello.groupValues[1].length
+            body = body.substring(0, pos) + "," + body.substring(pos)
+        }
+        val contrast = Regex("""(?<=\p{L})( +)(?:${cues.contrast}) +(?=\p{L})""", RegexOption.IGNORE_CASE).find(body)
+        if (contrast != null && word.findAll(body.take(contrast.range.first)).count() >= 2 &&
+            word.findAll(body.drop(contrast.range.last + 1)).count() >= 2) {
+            val pos = contrast.range.first
+            body = body.substring(0, pos) + "," + body.substring(pos)
+        }
+        if (!original.last().isLetterOrDigit() || incomplete.containsMatchIn(clause) ||
+            clause in setOf("como você", "como voce", "como vc", "como tu", "onde você", "onde vc", "onde voce", "por que você", "o que você", "o que vc", "how are", "can you", "do you", "are you", "what is", "where is", "que horas")) return leading + body
+        if (question && (body.last().isLetterOrDigit() || body.endsWith('.'))) {
+            if (language == "es" && !body.startsWith("¿")) body = "¿$body"
+            body = body.removeSuffix(".") + "?"
+        } else if (body.last().isLetter() && word.findAll(clause).count() >= 4 &&
+            Regex("^(?:${cues.statement}) ").containsMatchIn(clause)) {
+            body += "."
+        }
+        return leading + body
     }
 }
