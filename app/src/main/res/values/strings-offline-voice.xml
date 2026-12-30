@@ -1,0 +1,19 @@
+<resources>
+    <string name="voice_title">Offline voice typing</string>
+    <string name="voice_description">Multilingual Whisper. Small prioritizes accuracy and Base uses less space. Download a model and enable the microphone. Audio stays on this device.</string>
+    <string name="voice_on">Whisper enabled · Tap the keyboard microphone</string>
+    <string name="voice_off">Disable</string>
+    <string name="voice_enable">Enable microphone</string>
+    <string name="voice_unsupported">This build requires the ARM64 Whisper library.</string>
+    <string name="voice_failed">Could not finish. Check your connection and storage.</string>
+    <string name="voice_permission">Allow microphone access in Android settings.</string>
+    <string name="voice_ready">Uses the keyboard language. Speak for up to 30 seconds, tap Stop and review before inserting. Disable to remove the model.</string>
+    <string name="voice_setup">Set up offline voice typing in Text correction.</string>
+    <string name="voice_starting">Starting microphone…</string>
+    <string name="voice_listening">Listening in %1$s · %2$d/30 s</string>
+    <string name="voice_processing">Transcribing on device…</string>
+    <string name="voice_stop">Stop</string>
+    <string name="voice_insert">Insert</string>
+    <string name="voice_empty">No speech detected. Try again.</string>
+    <string name="voice_error">Unable to record or transcribe. Check microphone access and available memory.</string>
+</resources>

@@ -1,0 +1,19 @@
+<resources>
+    <string name="voice_title">Ditado por voz offline</string>
+    <string name="voice_description">Whisper multilíngue. Small prioriza a qualidade e Base ocupa menos espaço. Baixe um modelo e ative o microfone. O áudio fica no aparelho.</string>
+    <string name="voice_on">Whisper ativo · Toque no microfone do teclado</string>
+    <string name="voice_off">Desativar</string>
+    <string name="voice_enable">Ativar microfone</string>
+    <string name="voice_unsupported">Esta versão precisa da biblioteca Whisper para ARM64.</string>
+    <string name="voice_failed">Não foi possível concluir. Confira a conexão e o espaço disponível.</string>
+    <string name="voice_permission">Permita o acesso ao microfone nas configurações do Android.</string>
+    <string name="voice_ready">Use o idioma do teclado. Fale por até 30 segundos, toque em Parar e revise antes de inserir. Desative para remover o modelo.</string>
+    <string name="voice_setup">Configure o ditado offline em Correção de texto.</string>
+    <string name="voice_starting">Abrindo o microfone…</string>
+    <string name="voice_listening">Ouvindo em %1$s · %2$d/30 s</string>
+    <string name="voice_processing">Transcrevendo no aparelho…</string>
+    <string name="voice_stop">Parar</string>
+    <string name="voice_insert">Inserir</string>
+    <string name="voice_empty">Não identifiquei fala. Tente novamente.</string>
+    <string name="voice_error">Não foi possível gravar ou transcrever. Confira o microfone e a memória disponível.</string>
+</resources>

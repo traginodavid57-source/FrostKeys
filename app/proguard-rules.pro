@@ -19,3 +19,5 @@
 # ONNX Runtime JNI accesses Java members by name.
 -keep class ai.onnxruntime.** { *; }
 -keep class helium314.keyboard.latin.translation.BergamotBridge { *; }
+
+-keep class helium314.keyboard.latin.voice.VoiceNative { *; }
