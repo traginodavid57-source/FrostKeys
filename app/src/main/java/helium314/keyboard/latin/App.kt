@@ -32,6 +32,13 @@ class App : Application() {
         }
         DebugFlags.init(this)
         FoldableUtils.init(this)
+        // Migrate only profiles that selected the retired Liquid Glass theme.
+        val preferences = prefs()
+        for (key in listOf(Settings.PREF_THEME_COLORS, Settings.PREF_THEME_COLORS_NIGHT)) {
+            if (preferences.getString(key, null) == "frosted_liquid_glass") {
+                preferences.edit().putString(key, helium314.keyboard.keyboard.KeyboardTheme.THEME_FROSTED_GLASS).apply()
+            }
+        }
         Settings.init(this)
         SubtypeSettings.init(this)
 

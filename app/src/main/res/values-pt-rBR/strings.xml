@@ -589,9 +589,8 @@
     <string name="layout_myanmar_g" tools:keep="@string/layout_myanmar_g">Myanmar G</string>
     <string name="layout_myanmar_basic" tools:keep="@string/layout_myanmar_basic">Básico</string>
     <string name="style_name_Default" tools:keep="@string/style_name_Default">Padrão</string>
-    <string name="theme_name_frosted_liquid_glass">Liquid Glass</string>
-    <string name="theme_name_frosted_glass">Vidro fosco</string>
-    <string name="theme_frosted_glass_settings_header">Configurações do Vidro Fosco</string>
+    <string name="theme_name_frosted_glass">Frosted Glass</string>
+    <string name="theme_frosted_glass_settings_header">Configurações do Frosted Glass</string>
     <string name="pref_frosted_blur_radius_title">Raio do desfoque de fundo</string>
     <string name="pref_frosted_key_transparency_title">Transparência das teclas</string>
     <string name="pref_frosted_color_blend_title">Mistura de cor do papel de parede</string>
@@ -601,9 +600,9 @@
     <string name="pref_frosted_alphabet_vibrancy_title">Vivacidade das teclas do alfabeto</string>
     <string name="pref_frosted_dust_enabled_title">Brilhos no vidro</string>
     <string name="pref_frosted_dust_alpha_title">Intensidade dos brilhos</string>
-    <string name="button_adjust_frosted_glass">Ajustar vidro fosco</string>
+    <string name="button_adjust_frosted_glass">Ajustar Frosted Glass</string>
     <string name="frosted_glass_blur_unsupported_title">O desfoque de fundo não é suportado neste dispositivo</string>
-    <string name="frosted_glass_blur_unsupported_message">%1$s não suporta o desfoque de fundo em tempo real necessário para o efeito de teclado Vidro Fosco. O tema usará, em vez disso, um tom translúcido legível.\n\nRequisitos mínimos para o desfoque em tempo real:\n- Android 12 ou mais recente com o desfoque de janelas do sistema ativado, ou Samsung Android 11 com suporte ao desfoque legado da Samsung.\n- Uma GPU e firmware do fabricante que exponham o desfoque de janela em tempo real para apps de terceiros ou janelas de IME.\n- No Samsung Android 12 ou mais recente, suporte ao desfoque de janela em tempo real SemBlurInfo. O desfoque de painel lateral capturado exige acesso privilegiado ao sistema e não pode ser usado por um teclado de terceiros.\n\nModelos Samsung mais antigos, de entrada ou intermediários, podem expor a API mas ainda assim recusar o desfoque de janela em tempo real durante a execução.</string>
+    <string name="frosted_glass_blur_unsupported_message">%1$s não suporta o desfoque de fundo em tempo real necessário para o efeito de teclado Frosted Glass. O tema usará, em vez disso, um tom translúcido legível.\n\nRequisitos mínimos para o desfoque em tempo real:\n- Android 12 ou mais recente com o desfoque de janelas do sistema ativado, ou Samsung Android 11 com suporte ao desfoque legado da Samsung.\n- Uma GPU e firmware do fabricante que exponham o desfoque de janela em tempo real para apps de terceiros ou janelas de IME.\n- No Samsung Android 12 ou mais recente, suporte ao desfoque de janela em tempo real SemBlurInfo. O desfoque de painel lateral capturado exige acesso privilegiado ao sistema e não pode ser usado por um teclado de terceiros.\n\nModelos Samsung mais antigos, de entrada ou intermediários, podem expor a API mas ainda assim recusar o desfoque de janela em tempo real durante a execução.</string>
     <string name="frosted_glass_test_input_title">Teste as configurações do teclado aqui</string>
     <string name="frosted_glass_test_wallpaper_button">Testar com seu papel de parede</string>
     <string name="button_reset">Redefinir</string>
@@ -645,7 +644,7 @@
     <string name="ai_use_this">Usar este</string>
     <string name="ai_applied">Aplicado</string>
     <string name="pref_blur_render_override_title">Substituir método de renderização do desfoque</string>
-    <string name="pref_blur_render_override_summary">Substitua manualmente o método de renderização do desfoque de vidro fosco ou force o tom sólido alternativo.</string>
+    <string name="pref_blur_render_override_summary">Substitua manualmente o método de renderização do desfoque do Frosted Glass ou force o tom sólido alternativo.</string>
     <string name="pref_native_background_blur_only_title">Desfoque nativo limitado (experimental)</string>
     <string name="pref_native_background_blur_only_summary">Usa apenas Window.setBackgroundBlurRadius para o caminho de desfoque nativo e limpa FLAG_BLUR_BEHIND.</string>
     <string name="blur_render_override_auto_entry">Automático (Padrão)</string>
@@ -678,7 +677,7 @@
     <string name="compat_input_mode_force_raw">Forçar sem composição (envio direto)</string>
 
     <string name="backup_created_success">Personalização do FrostKeys (.fsk) salva com sucesso!</string>
-    <string name="backup_cat_theme_title">Tema, Vidro Fosco e Visual</string>
+    <string name="backup_cat_theme_title">Tema, Frosted Glass e Visual</string>
     <string name="backup_cat_theme_desc">Cores, Frosted Glass, fontes personalizadas e imagens de fundo</string>
     <string name="backup_cat_toolbar_title">Barra de Ferramentas e Atalhos</string>
     <string name="backup_cat_toolbar_desc">Ordem das teclas da barra, teclas personalizadas, menus de acesso e pop-ups</string>

@@ -46,7 +46,6 @@ interface Colors {
     /** used in parser to decide background of ZWNJ key */
     val hasKeyBorders: Boolean
     val isFrosted: Boolean get() = false
-    val isLiquidGlass: Boolean get() = false
 
     /** use to check whether colors have changed, for colors (in)directly derived from context,
      *  e.g. night mode or potentially changing system colors */
@@ -420,7 +419,6 @@ class DefaultColors (
     private val enterKeyBackground: Int = functionalKey,
     private val systemAccent: Int? = null,
     private val systemNeutral: Int? = null,
-    override val isLiquidGlass: Boolean = false,
 ) : Colors {
     private val navBar: Int
     /** brightened or darkened variant of [background], to be used if exact background color would be

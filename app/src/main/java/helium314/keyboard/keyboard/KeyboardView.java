@@ -436,19 +436,6 @@ public class KeyboardView extends View {
             return;
         }
 
-        if (mColors.isLiquidGlass() && frostedColorType != null && !key.isSpacer()) {
-            final boolean pressed = key.isPressed() || key.isLocked();
-            // A single flat tint over the blurred frame. Keep glyphs out of the blur pass.
-            final int tint = pressed ? mColors.getPressed(frostedColorType) : mColors.get(frostedColorType);
-            final float density = getResources().getDisplayMetrics().density;
-            final float inset = density * 1.25f;
-            final float radius = Math.min(9f * density, Math.min(bgWidth, bgHeight) * .32f);
-            mBackgroundPaint.setColor(tint);
-            canvas.drawRoundRect(bgX + inset, bgY + inset, bgX + bgWidth - inset, bgY + bgHeight - inset,
-                    radius, radius, mBackgroundPaint);
-            return;
-        }
-
         if (KeyboardTheme.STYLE_DEFAULT.equals(themeStyle)) {
             if (!key.isSpacer()) {
                 final boolean isSpaceBar = key.getCode() == Constants.CODE_SPACE;

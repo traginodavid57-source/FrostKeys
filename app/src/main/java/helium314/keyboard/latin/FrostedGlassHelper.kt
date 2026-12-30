@@ -980,8 +980,7 @@ object FrostedGlassHelper {
     }
 
     fun shouldWarnAboutFrostedGlassBlurUnsupported(themeName: String?): Boolean {
-        return (themeName == KeyboardTheme.THEME_FROSTED_GLASS || themeName == KeyboardTheme.THEME_LIQUID_GLASS) &&
-            isKnownFrostedGlassBlurUnsupportedDevice()
+        return themeName == KeyboardTheme.THEME_FROSTED_GLASS && isKnownFrostedGlassBlurUnsupportedDevice()
     }
 
     fun isKnownFrostedGlassBlurUnsupportedDevice(): Boolean {
