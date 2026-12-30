@@ -23,6 +23,7 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
 internal object GectorModels {
+    const val LIVE = "pref_offline_grammar_live"
     const val PREF_ENABLED = "pref_offline_grammar"
     const val PACKAGES_SETTING = "offline_grammar_packages"
     internal val modelLock = ReentrantLock()
@@ -203,7 +204,7 @@ internal object GectorModels {
         val app = context.applicationContext
         state.value = state.value.copy(active = pack.id, progress = null, failed = null)
         scope.launch {
-            val success = modelLock.withLock { pack.directory(app).deleteRecursively() }
+            val success = modelLock.withLock { GectorEngine.releaseCached(); pack.directory(app).deleteRecursively() }
             synchronized(this@GectorModels) {
                 state.value = Status(all(app).filter { it.installed(app) }.map { it.id }.toSet(),
                     failed = pack.id.takeUnless { success },

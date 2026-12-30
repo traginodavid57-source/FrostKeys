@@ -19,4 +19,6 @@
     <string name="gector_original">Original (%1$s)</string>
     <string name="gector_installed_compact">Installed (INT8)</string>
     <string name="gector_compact_confirm">Download the smaller INT8 model from FrostKeys releases? If it is not published yet, the download will fail. You can choose the original instead.</string>
+    <string name="gector_live">Grammar suggestions while typing</string>
+    <string name="gector_live_summary">Requires offline grammar correction and a language pack. Pause at the end of a line and tap a suggestion to apply it.</string>
 </resources>

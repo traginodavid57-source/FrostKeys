@@ -37,7 +37,38 @@ internal object GectorEngine {
 
     val available: Boolean by lazy { runCatching { OrtEnvironment.getEnvironment() }.isSuccess }
 
-    fun generate(context: Context, text: String, keyboard: Locale, callback: (String?, Exception?) -> Unit) {
+    @Volatile private var liveRequest = false
+    private var cached: Model? = null
+    private var expiry: kotlinx.coroutines.Job? = null
+
+    // Called with modelLock held, including before deleting a pack.
+    fun releaseCached() {
+        expiry?.cancel()
+        expiry = null
+        cached?.close()
+        cached = null
+    }
+
+    private fun modelFor(pack: GectorModels.Pack, app: Context): Model {
+        val directory = pack.directory(app)
+        if (cached?.dir != directory) releaseCached()
+        val model = cached ?: Model(directory, pack.locale).also { cached = it }
+        expiry?.cancel()
+        expiry = scope.launch {
+            kotlinx.coroutines.delay(45000L)
+            GectorModels.modelLock.withLock {
+                if (expiry === coroutineContext[kotlinx.coroutines.Job]) releaseCached()
+            }
+        }
+        return model
+    }
+
+    fun cancelLive() { if (liveRequest) cancel() }
+
+    fun generate(context: Context, text: String, keyboard: Locale, callback: (String?, Exception?) -> Unit) =
+        generate(context, text, keyboard, false, callback)
+
+    fun generate(context: Context, text: String, keyboard: Locale, live: Boolean, callback: (String?, Exception?) -> Unit) {
         val app = context.applicationContext
         if (!available || !GectorModels.enabled(app)) {
             callback(null, IllegalStateException(app.getString(R.string.gector_unavailable)))
@@ -51,6 +82,7 @@ internal object GectorEngine {
             callback(null, IllegalStateException(app.getString(R.string.local_ai_busy)))
             return
         }
+        liveRequest = live
         cancelled.set(false)
         scope.launch {
             var error: Exception? = null
@@ -67,9 +99,12 @@ internal object GectorEngine {
                     val memory = ActivityManager.MemoryInfo()
                     (app.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
                     if (memory.lowMemory || memory.availMem < 900L * 1024 * 1024) {
+                        releaseCached()
                         throw UserError(app.getString(R.string.local_ai_memory))
                     }
-                    Model(pack.directory(app), pack.locale).correct(text)
+                    val model = modelFor(pack, app)
+                    checkActive()
+                    model.correct(text)
                 }
             } catch (e: Exception) {
                 // Never log typed or corrected text.
@@ -77,6 +112,7 @@ internal object GectorEngine {
                 error = if (e is UserError) e else IllegalStateException(app.getString(R.string.gector_failed))
                 null
             } finally {
+                liveRequest = false
                 busy.set(false)
             }
             withContext(Dispatchers.Main) { callback(result, error) }
@@ -107,7 +143,7 @@ internal object GectorEngine {
     }
 
     private class Model(directory: File, private val locale: Locale) {
-        private val dir = directory
+        val dir = directory
         private val env = OrtEnvironment.getEnvironment()
         private val config = JSONObject(File(dir, "config.json").readText())
         private val meta = JSONObject(File(dir, "gector-meta.json").readText()).getJSONObject("defaults")
@@ -233,34 +269,36 @@ internal object GectorEngine {
             return current
         }
 
+        private val session = OrtSession.SessionOptions().use { options ->
+            options.setIntraOpNumThreads(2)
+            options.setInterOpNumThreads(1)
+            env.createSession(File(dir, "model.onnx").path, options)
+        }
+
+        fun close() { session.close() }
+
         fun correct(text: String): String {
             checkActive()
-            return OrtSession.SessionOptions().use { options ->
-                options.setIntraOpNumThreads(2)
-                options.setInterOpNumThreads(1)
-                env.createSession(File(dir, "model.onnx").path, options).use { session ->
-                    require(session.inputNames.containsAll(listOf("input_ids", "attention_mask")))
-                    require(session.outputNames.containsAll(listOf("logits_labels", "logits_d")))
-                    val result = StringBuilder()
-                    val iterator = BreakIterator.getSentenceInstance(locale)
-                    // Keep line separators exactly; never merge words across a newline.
-                    val chunks = Regex("[^\\r\\n]+|[\\r\\n]+").findAll(text)
-                    for (chunk in chunks) {
-                        val part = chunk.value
-                        if (part.all { it == '\r' || it == '\n' }) { result.append(part); continue }
-                        iterator.setText(part)
-                        var start = iterator.first()
-                        var end = iterator.next()
-                        while (end != BreakIterator.DONE) {
-                            result.append(sentence(session, part.substring(start, end)))
-                            start = end
-                            end = iterator.next()
-                        }
-                    }
-                    checkActive()
-                    result.toString()
+            require(session.inputNames.containsAll(listOf("input_ids", "attention_mask")))
+            require(session.outputNames.containsAll(listOf("logits_labels", "logits_d")))
+            val result = StringBuilder()
+            val iterator = BreakIterator.getSentenceInstance(locale)
+            // Keep line separators exactly; never merge words across a newline.
+            val chunks = Regex("[^\\r\\n]+|[\\r\\n]+").findAll(text)
+            for (chunk in chunks) {
+                val part = chunk.value
+                if (part.all { it == '\r' || it == '\n' }) { result.append(part); continue }
+                iterator.setText(part)
+                var start = iterator.first()
+                var end = iterator.next()
+                while (end != BreakIterator.DONE) {
+                    result.append(sentence(session, part.substring(start, end)))
+                    start = end
+                    end = iterator.next()
                 }
             }
+            checkActive()
+            return result.toString()
         }
 
         private fun JSONArray?.strings(): List<String> =

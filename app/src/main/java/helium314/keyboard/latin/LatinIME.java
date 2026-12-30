@@ -196,6 +196,12 @@ public class LatinIME extends InputMethodService implements
     private View mInputView;
     private InsetsOutlineProvider mInsetsUpdater;
     private SuggestionStripView mSuggestionStripView;
+    private final helium314.keyboard.latin.localai.gector.LiveGrammar mGrammar =
+            new helium314.keyboard.latin.localai.gector.LiveGrammar(this);
+
+    public void resetAfterGrammar(int cursor) {
+        mInputLogic.mConnection.resetCachesUponCursorMoveAndReturnSuccess(cursor, cursor, false);
+    }
 
     private int mLastContentTopInsets = -1;
     private int mLastVisibleTopInsets = -1;
@@ -633,6 +639,8 @@ public class LatinIME extends InputMethodService implements
             @Override
             public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, String key) {
                 if (key == null) return;
+                if (key.startsWith("pref_offline_grammar") || Settings.PREF_ALWAYS_INCOGNITO_MODE.equals(key))
+                    mGrammar.clear();
                 if (Settings.PREF_ALWAYS_INCOGNITO_MODE.equals(key) && sharedPreferences.getBoolean(key, false)) {
                     mKeyboardSwitcher.closeTranslation();
                     mKeyboardSwitcher.clearTextStickers();
@@ -1038,6 +1046,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onDestroy() {
+        mGrammar.clear();
         mIsDestroyed = true;
         sInstance = null;
         mHandler.removeCallbacksAndMessages(null);
@@ -1192,6 +1201,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onStartInput(final EditorInfo editorInfo, final boolean restarting) {
+        mGrammar.clear();
         mKeyboardSwitcher.closeTranslation();
         mKeyboardSwitcher.startTextStickerEditor();
         mHandler.onStartInput(editorInfo, restarting);
@@ -1200,6 +1210,7 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onStartInputView(final EditorInfo editorInfo, final boolean restarting) {
         mHandler.onStartInputView(editorInfo, restarting);
+        mGrammar.clear();
         mStatsUtilsManager.onStartInputView();
         FrostedGlassHelper.configureFrostedGlass(this, mInputView, FrostedGlassHelper.isFrostedTheme(this));
     }
@@ -1207,6 +1218,7 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onFinishInputView(final boolean finishingInput) {
         StatsUtils.onFinishInputView();
+        mGrammar.clear();
         mKeyboardSwitcher.closeTranslation();
         mKeyboardSwitcher.clearTextStickers();
         mHandler.onFinishInputView(finishingInput);
@@ -1216,6 +1228,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onFinishInput() {
+        mGrammar.clear();
         mKeyboardSwitcher.closeTranslation();
         mKeyboardSwitcher.clearTextStickers();
         mHandler.onFinishInput();
@@ -1223,6 +1236,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onCurrentInputMethodSubtypeChanged(final InputMethodSubtype subtype) {
+        mGrammar.clear();
         // Note that the calling sequence of onCreate() and
         // onCurrentInputMethodSubtypeChanged()
         // is not guaranteed. It may even be called at the same time on a different
@@ -1481,6 +1495,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onWindowHidden() {
+        mGrammar.clear();
         super.onWindowHidden();
         mLifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE);
         Log.i(TAG, "onWindowHidden");
@@ -1539,6 +1554,7 @@ public class LatinIME extends InputMethodService implements
             final int newSelStart, final int newSelEnd,
             final int composingSpanStart, final int composingSpanEnd) {
         mKeyboardSwitcher.onTranslationInputChanged();
+        mGrammar.changed(mSuggestionStripView, mRichImm.getCurrentSubtypeLocale());
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
                 composingSpanStart, composingSpanEnd);
         mKeyboardSwitcher.onTextStickerSelectionChanged(newSelStart == newSelEnd);
@@ -1987,6 +2003,7 @@ public class LatinIME extends InputMethodService implements
         updateStateAfterInputTransaction(completeInputTransaction);
         mKeyboardSwitcher.onEvent(event, getCurrentAutoCapsState(), getCurrentRecapitalizeState());
         mKeyboardSwitcher.onTranslationInputChanged();
+        mGrammar.changed(mSuggestionStripView, mRichImm.getCurrentSubtypeLocale());
         mKeyboardSwitcher.onTextStickerCodeInput(event.getCodePoint());
         if (mKeyboardSwitcher.isShowingEmojiPalettes() && mKeyboardSwitcher.getEmojiPalettesView() != null) {
             mKeyboardSwitcher.getEmojiPalettesView().onEmojiKitchenInputChanged();
@@ -2008,6 +2025,7 @@ public class LatinIME extends InputMethodService implements
                 mKeyboardSwitcher.getCurrentKeyboardScript());
         mKeyboardSwitcher.onEvent(event, getCurrentAutoCapsState(), getCurrentRecapitalizeState());
         mKeyboardSwitcher.onTranslationInputChanged();
+        mGrammar.changed(mSuggestionStripView, mRichImm.getCurrentSubtypeLocale());
         mKeyboardSwitcher.onTextStickerTextInput(rawText);
         if (mKeyboardSwitcher.isShowingEmojiPalettes() && mKeyboardSwitcher.getEmojiPalettesView() != null) {
             mKeyboardSwitcher.getEmojiPalettesView().onEmojiKitchenInputChanged();

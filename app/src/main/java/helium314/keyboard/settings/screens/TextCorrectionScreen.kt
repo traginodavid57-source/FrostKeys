@@ -67,6 +67,7 @@ fun TextCorrectionScreen(
     val items = listOf(
         SettingsWithoutKey.EDIT_PERSONAL_DICTIONARY,
         GectorModels.PREF_ENABLED,
+        GectorModels.LIVE,
         GectorModels.PACKAGES_SETTING,
         LocalWritingModel.PREF_ENABLED,
         LocalWritingModel.MODEL_SETTING,
@@ -118,6 +119,9 @@ fun TextCorrectionScreen(
 
 fun createCorrectionSettings(context: Context) = listOf(
     Setting(context, GectorModels.PREF_ENABLED, R.string.gector_title, R.string.gector_summary) {
+        SwitchPreference(it, false)
+    },
+    Setting(context, GectorModels.LIVE, R.string.gector_live, R.string.gector_live_summary) {
         SwitchPreference(it, false)
     },
     Setting(context, GectorModels.PACKAGES_SETTING, R.string.gector_packages, R.string.gector_packages_summary) {
