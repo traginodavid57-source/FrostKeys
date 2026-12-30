@@ -44,6 +44,7 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
                 postInvalidate()
             }
         }
+    private var liquidPanel: helium314.keyboard.keyboard.LiquidPanelRenderer? = null
     private val staticDustOverlay = StaticSparkleDustOverlay()
     private val prefListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == Settings.PREF_KEYBOARD_CORNER_RADIUS) {
@@ -141,6 +142,12 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
     }
 
     override fun dispatchDraw(canvas: Canvas) {
+        if (Settings.getValues()?.mColors?.isLiquidGlass == true && width > 0 && height > 0) {
+            val panel = liquidPanel ?: helium314.keyboard.keyboard.LiquidPanelRenderer(
+                resources.displayMetrics.density
+            ).also { liquidPanel = it }
+            panel.draw(canvas, width, height, cachedRadiusPx.coerceAtLeast(0f), isFloatingMode)
+        }
         if (shouldDrawStaticDust()) {
             staticDustOverlay.draw(
                 canvas,

@@ -68,7 +68,6 @@ public class KeyboardView extends View {
     private final Rect mKeyBackgroundPadding = new Rect();
     private static final float KET_TEXT_SHADOW_RADIUS_DISABLED = -1.0f;
     private Colors mColors;
-    private LiquidKeyRenderer mLiquidRenderer;
     private float mKeyScaleForText;
     protected float mFontSizeMultiplier;
 
@@ -439,12 +438,14 @@ public class KeyboardView extends View {
 
         if (mColors.isLiquidGlass() && frostedColorType != null && !key.isSpacer()) {
             final boolean pressed = key.isPressed() || key.isLocked();
-            if (mLiquidRenderer == null) {
-                mLiquidRenderer = new LiquidKeyRenderer(getResources().getDisplayMetrics().density);
-            }
-            mLiquidRenderer.draw(canvas, bgX, bgY, bgWidth, bgHeight,
-                    KeyBackgroundUtils.fillColorFor(mColors, frostedColorType, pressed),
-                    pressed, key.hasActionKeyBackground() || key.getCode() == Constants.CODE_SPACE);
+            // A single flat tint over the blurred frame. Keep glyphs out of the blur pass.
+            final int tint = pressed ? mColors.getPressed(frostedColorType) : mColors.get(frostedColorType);
+            final float density = getResources().getDisplayMetrics().density;
+            final float inset = density * 1.25f;
+            final float radius = Math.min(9f * density, Math.min(bgWidth, bgHeight) * .32f);
+            mBackgroundPaint.setColor(tint);
+            canvas.drawRoundRect(bgX + inset, bgY + inset, bgX + bgWidth - inset, bgY + bgHeight - inset,
+                    radius, radius, mBackgroundPaint);
             return;
         }
 
